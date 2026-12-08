@@ -1,5 +1,18 @@
 # 更新紀錄
 
+## 1.5.2（2026-12-08）
+
+### 資安與部署硬化
+
+- **Python 相依全面驗證雜湊**：`requirements.lock` 補齊 25 個套件的 PyPI 官方 SHA-256 雜湊（`--hash=sha256:...`），`deploy/Dockerfile.api` 與 CI 皆改用 `pip install --no-deps --require-hashes -r requirements.lock` 安裝。
+- **正式環境啟用唯讀資料庫角色**：於 VPS 正式庫執行 `deploy/create-readonly-role.sh`，將 API 切換為 `exitpulse_api`（`default_transaction_read_only = on`），並實測寫入操作會遭 `ReadOnlySqlTransaction` 拒絕。
+- **修復自動部署權限與排程腳本**：歸還 VPS `/opt/exitpulse` 與 `/srv/exitpulse/releases` 擁有權予部署帳號，並修正 `tools/update_monthly.py` 重產 `od/default.json` 時呼叫錯腳本的問題。
+
+### 程式精簡與資料同步
+
+- **前後端去重與無用碼清理**：抽出共用的 `downloadBlob()`、`isExitUncovered()`、`approx_meters()`、`run_od_cli()`、`WEEKEND_FLAGS`、`_sha256()` 與 `pair_day_flags()`，並移除未使用的匯入、死方法與重複 `localStorage` 包裝。
+- **涵蓋範圍同步至 `2026-10`（118 個月）**：對齊目前官方與正式站已匯入的 `2017-01` 至 `2026-10` 共 118 個月及環狀線 43 個月出站涵蓋限制。
+
 ## 1.5.1（2026-11-25）
 
 ### 效能與技術債清理

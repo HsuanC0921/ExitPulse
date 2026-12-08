@@ -18,7 +18,7 @@ ExitPulse 是沒有帳號登入的公開唯讀服務，攻擊面集中在 API、
 ### 容器、密鑰與供應鏈
 - **最小權限容器與網路隔離**：API 以非 root 的 `app` 身分（數字 UID）執行，移除所有 Linux capability 並禁止提權。Caddy 檔案系統唯讀。資料庫不對外開埠，網頁容器僅綁定 `127.0.0.1`。
 - **密鑰管理**：`.env` 與 `data/` 不進版本庫，`deploy/install.sh` 以 `openssl rand` 產生密碼並將 `.env` 權限設為 `600`。整份 git 歷史經掃描確認沒有金鑰、私鑰或 token。
-- **CI 與相依套件鎖定**：GitHub Actions 外部元件一律固定到 commit SHA，`requirements.lock` 記錄通過 `pip-audit` 檢查的版本，Docker 建置以 `-c requirements.lock` 安裝。資料匯入工具與告警 webhook 只接受 `https`。
+- **CI 與相依套件鎖定**：GitHub Actions 外部元件一律固定到 commit SHA，`requirements.lock` 記錄通過 `pip-audit` 檢查的版本與 PyPI 官方 SHA-256 雜湊，Docker 建置與 CI 皆以 `--require-hashes --no-deps` 嚴格驗證安裝。資料匯入工具與告警 webhook 只接受 `https`。
 
 ## 弱點掃描紀錄（2026-11-24）
 
@@ -41,7 +41,7 @@ ExitPulse 是沒有帳號登入的公開唯讀服務，攻擊面集中在 API、
 
 ## 啟用唯讀資料庫角色
 
-API 預設仍沿用擁有者帳號連線。要切換為唯讀角色，在主機專案根目錄執行一次即可：
+正式環境的 API 已切換為 `exitpulse_api` 唯讀角色連線（`default_transaction_read_only = on`，已在正式庫實測嘗試 `CREATE TABLE` 會觸發 `ReadOnlySqlTransaction` 拒絕寫入）。全新主機或新增月份後欲重新套用授權，在主機專案根目錄執行即可：
 
 ```sh
 ./deploy/create-readonly-role.sh
@@ -52,10 +52,9 @@ docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d api
 
 ## 待改善項目
 
-- 唯讀資料庫角色的腳本還沒在正式資料庫上實際執行，建議先在備份還原的環境試跑，再套用到正式環境。
 - API 容器還不是唯讀檔案系統，匯入工具要寫入掛載目錄，要先確認不會影響才能開。
 - CSP 的 `style-src` 仍含 `'unsafe-inline'`（ZAP Medium），要改成 nonce 需先處理 Angular 與 MapLibre 的行內樣式。
-- 容器基底映像用浮動標籤，尚未固定到 `@sha256` 摘要。`requirements.lock` 也還沒有雜湊，可改用 `pip-compile --generate-hashes`。
+- 容器基底映像用浮動標籤，尚未固定到 `@sha256` 摘要。
 - `systemd` 單元檔還沒有加固設定（`NoNewPrivileges`、`ProtectSystem` 等），需要先確認不會影響 `sudo` 與 Docker。
 - git 歷史裡有本機開發用的預設連線字串，只綁 `127.0.0.1`，風險低，但不會改寫歷史。
 - 地點搜尋會把使用者輸入的文字送到 `photon.komoot.io`，隱私說明還沒補上。

@@ -1,6 +1,6 @@
 # ExitPulse｜臺北捷運旅次變化雷達
 
-![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-1d2125)
+![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-1d2125)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Angular 22](https://img.shields.io/badge/Angular-22-dd0031)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3-009688)
@@ -151,16 +151,16 @@ flowchart LR
 - **跨工作階段接力靠文件**：[docs/PROGRESS.md](docs/PROGRESS.md) 記已驗證改動，[docs/NEXT.md](docs/NEXT.md) 收待辦，[docs/DECISIONS.md](docs/DECISIONS.md) 留取捨理由。
 - **改動後一定跑測試**：後端 `python -m unittest discover -s tests` 目前 106 個通過、31 個因無資料庫略過，前端跑 `npm --prefix apps/web test` 與 `test:e2e` 煙霧測試。改寫為 FastAPI 時，曾拿舊 API 的 27 組回應當黃金樣本逐位元比對。
 - **不信任 AI 的自我報告**：資安審查以 gitleaks、trivy、hadolint、bandit、semgrep、pip-audit 與本機 OWASP ZAP 實際掃描，每一筆告警皆回到程式碼逐條判讀真問題與誤報。
-- **沒驗證的就如實標示**：尚未做過真人使用者測試，唯讀資料庫角色腳本也還沒在正式庫實際執行。
+- **沒驗證的就如實標示**：尚未做過真人使用者測試（`exitpulse_api` 唯讀資料庫角色與寫入拒絕已於正式環境實際驗證）。
 
 ## 資安現況
 
-ExitPulse 是沒有帳號登入的公開唯讀服務。2026-11-24 完成一輪完整審查與 10 項弱掃，已落實 SQL 全參數化、入口輸入驗證、單一來源 IP 速率限制（僅在直連對端屬內網反向代理時採信 `X-Forwarded-For`）、API 非 root 容器並移除 Linux capability、嚴格 `script-src 'self'` CSP 與固定 commit SHA 的 GitHub Actions。
+ExitPulse 是沒有帳號登入的公開唯讀服務。2026-11-24 完成一輪完整審查與 10 項弱掃，已落實 SQL 全參數化、入口輸入驗證、單一來源 IP 速率限制（僅在直連對端屬內網反向代理時採信 `X-Forwarded-For`）、API 非 root 容器並移除 Linux capability、正式環境改用 `exitpulse_api` 唯讀資料庫角色、嚴格 `script-src 'self'` CSP、`requirements.lock` SHA-256 雜湊鎖定與固定 commit SHA 的 GitHub Actions。
 
 **尚未處理完的項目**（如實公開）：
 - CSP 的 `style-src` 仍保留 `'unsafe-inline'`（本機 OWASP ZAP 列為 Medium，Angular 與 MapLibre 行內樣式所需的已知取捨，尚未改用 nonce）。
-- 唯讀資料庫角色腳本（`deploy/create-readonly-role.sh`）尚未在正式資料庫實跑，API 容器亦尚未啟用唯讀檔案系統。
-- 容器基底映像尚未固定 `@sha256`、`requirements.lock` 尚未加雜湊、`systemd` 加固與 Photon 查詢隱私說明待補。
+- API 容器尚未啟用唯讀檔案系統，容器基底映像尚未固定 `@sha256`。
+- `systemd` 單元檔加固與 Photon 查詢隱私說明待補。
 
 完整縱深防禦清單、10 項弱點掃描明細與待改善項目請見 **[SECURITY.md](SECURITY.md)**，三項核心資安取捨與代價評估請見 **[docs/DECISIONS.md](docs/DECISIONS.md#2026-11-24-資安的三個取捨)**。
 

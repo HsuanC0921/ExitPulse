@@ -27,7 +27,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.lock
       - name: Install dependencies
-        run: pip install -r requirements.txt -c requirements.lock
+        run: pip install --no-deps --require-hashes -r requirements.lock
       - name: Unit tests
         # 需要已匯入資料庫的測試會自動略過，見 README「開發與測試」
         run: python -m unittest discover -s tests
