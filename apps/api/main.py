@@ -257,11 +257,7 @@ async def radar(baseline: str, current: str, start: int, end: int, weekend: bool
         if not is_name(origin) or not is_name(destination) or origin == destination:
             return bad('請選兩個不同的車站。')
         arguments += ['--direct', origin, destination]
-    if days == 'workday':
-        arguments.append('--workday')
-    elif weekend:
-        arguments.append('--weekend')
-    return flag_truncated(await analyse('analyze_od.py', arguments))
+    return flag_truncated(await analyse('analyze_od.py', arguments + pair_day_flags(weekend, days)))
 
 
 # 結果超過回傳上限時標記 truncated，讓前端提示只顯示前 500 筆
@@ -284,12 +280,14 @@ async def pair(baseline: str, current: str, origin: Name, destination: Name, wee
     if (not is_month(baseline) or not is_month(current) or not is_name(origin) or not is_name(destination)
             or origin == destination or not valid_pair_day_type(weekend, days)):
         return bad('請選擇有效的月份與兩個不同車站。')
-    arguments = [baseline, current, '--pair', origin, destination]
-    if days == 'workday':
-        arguments.append('--workday')
-    elif weekend:
-        arguments.append('--weekend')
+    arguments = [baseline, current, '--pair', origin, destination, *pair_day_flags(weekend, days)]
     return await analyse('analyze_od.py', arguments)
+
+
+def pair_day_flags(weekend, days):
+    if days == 'workday':
+        return ['--workday']
+    return ['--weekend'] if weekend else []
 
 
 def valid_pair_day_type(weekend, days):

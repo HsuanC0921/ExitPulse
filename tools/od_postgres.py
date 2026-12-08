@@ -107,41 +107,25 @@ class ConnectionPool:
 
 
 class OdAnalysisError(ValueError):
-    exit_code = 2
+    pass
 
 
 class UncomparableError(OdAnalysisError):
-    exit_code = 2
+    pass
 
 
 class MonthNotFound(OdAnalysisError):
-    exit_code = 3
+    pass
 
 
 class UnrecordedHours(OdAnalysisError):
-    exit_code = 4
+    pass
 
 
 class HoursMismatch(OdAnalysisError):
-    exit_code = 5
-
     def __init__(self, payload, message='這個時段無法比較。'):
         super().__init__(message)
         self.payload = payload
-
-
-def init_pool(minimum=2, maximum=4):
-    global _pool
-    if _pool is None:
-        _pool = ConnectionPool(minimum=minimum, maximum=maximum)
-    return _pool
-
-
-def close_pool():
-    global _pool
-    if _pool is not None:
-        _pool.close()
-        _pool = None
 
 
 def month_schema(month):

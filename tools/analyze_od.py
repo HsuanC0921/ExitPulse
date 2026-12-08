@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date
 
 from od_postgres import HoursMismatch as _BaseHoursMismatch, MonthNotFound, UncomparableError, metadata, open_month
-from query_od import _load_workday_totals, _workdays
+from query_od import _load_workday_totals, _month_flows, _observed_hour_dates, _workdays
 
 # 2026 uses line-prefixed names asymmetrically in origin and destination fields.
 # Keep these interchange stations out until the operator's naming rules are verified.
@@ -35,10 +35,7 @@ def selected_dates(info, weekend, workdays):
 
 
 def hour_dates(info, weekend, workdays=None):
-    candidate = selected_dates(info, weekend, workdays)
-    return [set(info['hourDates'].get(str(h), [])) & candidate
-            if 'hourDates' in info else candidate if h in info['hours'] else set()
-            for h in range(24)]
+    return _observed_hour_dates(info, selected_dates(info, weekend, workdays))
 
 
 def hours_mismatch(baseline, current, start, end, weekend, *, workday=False):
@@ -82,8 +79,7 @@ def read_month(month, start, end, weekend, *, workday=False):
         if workday:
             rows, _ = _load_workday_totals(db, info, candidate, start, end)
         else:
-            rows = db.execute('SELECT origin,destination,SUM(trips)::bigint FROM flows WHERE hour >= %s AND hour < %s AND weekend = %s GROUP BY origin,destination',
-                              (start, end, int(weekend))).fetchall()
+            rows = _month_flows(db, start, end, (int(weekend),))
     return info, days, {(o, d): n for o, d, n in rows}
 
 

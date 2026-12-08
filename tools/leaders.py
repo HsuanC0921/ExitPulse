@@ -8,8 +8,8 @@ import json
 import sys
 
 from analyze_od import AMBIGUOUS_INTERCHANGES, LINE_SCOPED_INTERCHANGES
-from od_postgres import MonthNotFound
-from query_od import Period, UnrecordedHours, rounded
+from od_postgres import UncomparableError
+from query_od import Period, rounded, run_od_cli
 
 # 基準期每日進站量低於這個值的站不列入成長排名，避免小基數放大百分比
 GROWTH_FLOOR = 200
@@ -55,18 +55,7 @@ def main(argv=None):
         parser.error('invalid hours')
     if not 1 <= args.limit <= 50:
         parser.error('invalid limit')
-    try:
-        result = leaders(args.period, args.compare, args.days, args.start, args.end, args.limit)
-    except MonthNotFound as error:
-        print(error, file=sys.stderr)
-        sys.exit(3)
-    except UnrecordedHours as error:
-        print(error, file=sys.stderr)
-        sys.exit(4)
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        sys.exit(2)
-    print(json.dumps(result, ensure_ascii=False))
+    run_od_cli(lambda: leaders(args.period, args.compare, args.days, args.start, args.end, args.limit))
 
 
 if __name__ == '__main__':

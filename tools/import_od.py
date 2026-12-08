@@ -104,6 +104,14 @@ def month_sources(month):
     return sources
 
 
+def _sha256(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as raw:
+        for block in iter(lambda: raw.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def build(month):
     from import_daily import load_daily
 
@@ -121,10 +129,7 @@ def build(month):
     slot_counts = {}
     last_slot = None
     count = total = 0
-    digest = hashlib.sha256()
-    with path.open('rb') as raw:
-        for block in iter(lambda: raw.read(1024 * 1024), b''):
-            digest.update(block)
+    digest_hex = _sha256(path)
 
     def finish_slot(slot):
         nonlocal common_origins, common_destinations
@@ -138,13 +143,7 @@ def build(month):
         coverage_scopes.setdefault(signature, set()).add(slot[0])
         slot_counts[slot] = len(seen)
 
-    supplemental_hash = None
-    if len(sources) == 2:
-        supplemental_digest = hashlib.sha256()
-        with sources[1][0].open('rb') as raw:
-            for block in iter(lambda: raw.read(1024 * 1024), b''):
-                supplemental_digest.update(block)
-        supplemental_hash = supplemental_digest.hexdigest()
+    supplemental_hash = _sha256(sources[1][0]) if len(sources) == 2 else None
     for source, spill_only in sources:
         for row in month_rows(source, year, mon, spill_only):
             ds, hour, origin, destination, value = row
@@ -193,7 +192,7 @@ def build(month):
         for table in ('metadata', 'flows'):
             create_table(db, table, MONTH_TABLES[table])
         copy_rows(db, 'flows', ((*key, n) for key, n in sums.items()))
-        info = {'month': month, 'sha256': digest.hexdigest(), 'rows': count, 'total': total,
+        info = {'month': month, 'sha256': digest_hex, 'rows': count, 'total': total,
                 'dates': sorted(dates), 'stations': sorted(stations), 'origins': sorted(common_origins or ()),
                 'destinations': sorted(common_destinations or ()), 'allOrigins': sorted(origins),
                 'allDestinations': sorted(destinations), 'coverageScopes': [

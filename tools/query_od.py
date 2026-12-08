@@ -36,8 +36,15 @@ def _covered_stations(info, dates, side):
 
 
 WORKDAY_SQL = '((weekend=0 AND off=0) OR (weekend=1 AND off=0 AND note IS NOT NULL))'
+WEEKEND_FLAGS = {'weekday': (0,), 'weekend': (1,), 'all': (0, 1)}
 WORKDAY_CACHE_LIMIT = 24
 _workday_cache = OrderedDict()
+
+
+def _observed_hour_dates(info, candidate):
+    coverage = info.get('hourDates', {})
+    return [set(coverage[str(h)]) & candidate if str(h) in coverage
+            else candidate if h in info['hours'] else set() for h in range(24)]
 
 
 def _workdays(month):
@@ -200,9 +207,7 @@ class Period:
                 self.hours = (start, end)
                 workdays = _workdays(self.month) if days == 'workday' else None
                 candidate = {d for d in self.metadata['dates'] if (d in workdays if workdays is not None else day_type(d, days))}
-                coverage = self.metadata.get('hourDates', {})
-                observed = [set(coverage[str(h)]) & candidate if str(h) in coverage
-                            else candidate if h in self.metadata['hours'] else set() for h in range(24)]
+                observed = _observed_hour_dates(self.metadata, candidate)
                 self.hour_days = [len(dates) for dates in observed]
                 selected = observed[start:end]
                 if not any(selected):
@@ -220,12 +225,11 @@ class Period:
                     if days == 'workday':
                         hourly = _workday_hours(db, self.metadata['dates'], candidate)
                     else:
-                        weekend = {'weekday': (0,), 'weekend': (1,), 'all': (0, 1)}[days]
-                        hourly = _month_hours(db, weekend)
+                        hourly = _month_hours(db, WEEKEND_FLAGS[days])
                 elif days == 'workday':
                     rows, hourly = _load_workday_totals(db, self.metadata, candidate, start, end)
                 else:
-                    weekend = {'weekday': (0,), 'weekend': (1,), 'all': (0, 1)}[days]
+                    weekend = WEEKEND_FLAGS[days]
                     rows, hourly = _month_flows(db, start, end, weekend), _month_hours(db, weekend)
         self.origins = _covered_stations(self.metadata, recorded_dates, 'origins')
         self.destinations = _covered_stations(self.metadata, recorded_dates, 'destinations')
@@ -379,9 +383,9 @@ def trend_query(args):
     station = canonical(args.name) if args.name else None
     if args.days == 'workday':
         cond, cond_params = WORKDAY_SQL, ()
-        d_cond = '((d.weekend=0 AND d.off=0) OR (d.weekend=1 AND d.off=0 AND d.note IS NOT NULL))'
+        d_cond = re.sub(r'\b(weekend|off|note)\b', r'd.\1', WORKDAY_SQL)
     else:
-        flag = {'weekday': (0,), 'weekend': (1,), 'all': (0, 1)}[args.days]
+        flag = WEEKEND_FLAGS[args.days]
         marks = ','.join('%s' for _ in flag)
         cond, cond_params = f'weekend IN ({marks})', flag
         d_cond = f'd.weekend IN ({marks})'
@@ -457,11 +461,8 @@ def relation_hours_query(args):
         info = metadata(db)
         if day not in info['dates']:
             raise ValueError(f'{day}: date not in this month')
-        coverage = info.get('hourDates', {})
-        recorded = {
-            hour for hour in range(24)
-            if (day in coverage[str(hour)] if str(hour) in coverage else hour in info['hours'])
-        }
+        observed = _observed_hour_dates(info, {day})
+        recorded = {hour for hour in range(24) if observed[hour]}
         stations = db.execute('SELECT id,name FROM stations').fetchall()
         ids_by_name = defaultdict(list)
         for station_id, name in stations:
@@ -568,6 +569,21 @@ def get_relation_hours(origin, destination, date_spec):
     return relation_hours_query(SimpleNamespace(origin=origin, destination=destination, date=date_spec))
 
 
+def run_od_cli(fn):
+    try:
+        result = fn()
+    except MonthNotFound as error:
+        print(error, file=sys.stderr)
+        sys.exit(3)
+    except UnrecordedHours as error:
+        print(error, file=sys.stderr)
+        sys.exit(4)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(result, ensure_ascii=False))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='query_od.py')
     sub = parser.add_subparsers(dest='command', required=True)
@@ -604,19 +620,9 @@ def main(argv=None):
         parser.error('invalid hours')
     if hasattr(args, 'limit') and not 1 <= args.limit <= 200:
         parser.error('invalid limit')
-    try:
-        result = {'station': station_query, 'network': network_query, 'matrix': matrix_query, 'group-flow': group_flow_query, 'trend': trend_query,
-                  'calendar': calendar_query, 'relation-hours': relation_hours_query}[args.command](args)
-    except MonthNotFound as error:
-        print(error, file=sys.stderr)
-        sys.exit(3)
-    except UnrecordedHours as error:
-        print(error, file=sys.stderr)
-        sys.exit(4)
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        sys.exit(2)
-    print(json.dumps(result, ensure_ascii=False))
+    handlers = {'station': station_query, 'network': network_query, 'matrix': matrix_query, 'group-flow': group_flow_query,
+                'trend': trend_query, 'calendar': calendar_query, 'relation-hours': relation_hours_query}
+    run_od_cli(lambda: handlers[args.command](args))
 
 
 if __name__ == '__main__':

@@ -7,15 +7,15 @@ import sys
 import urllib.request
 from collections import defaultdict
 from datetime import date
-from math import cos, hypot, radians
 from pathlib import Path
 from zipfile import ZipFile
 
 from psycopg.types.json import Jsonb
 
 from od_postgres import database, open_reference, search_schema, write_schema
+from query_od import canonical
 from station_hubs_wikidata import wikidata_hubs
-from station_hospitals_ntpc import new_taipei_hospitals
+from station_hospitals_ntpc import approx_meters, new_taipei_hospitals
 
 
 SCHEMA = 'exitpulse_station_info'
@@ -32,7 +32,6 @@ TAIPEI_HOSPITALS = ('https://data.taipei/api/dataset/ffdd5753-30db-4c38-b65f-b77
 TAIPEI_BUS_TERMINALS = ('https://data.taipei/api/frontstage/tpeod/dataset/resource.download'
                         '?rid=b857c906-aaf6-4747-8233-6f39ba8b8718')
 WIKI_SUMMARY = 'https://zh.wikipedia.org/api/rest_v1/page/summary/'
-MOI_POP_API = 'https://www.ris.gov.tw/rs-opendata/api/v1/datastore/ODRP014/'
 FEATURES = ('電梯', '廁所', '哺集乳室')
 
 HUB_KIND = {
@@ -139,7 +138,7 @@ def nearby_attractions(stops):
         if len(summary) > 96:
             summary = summary[:95].rstrip() + '…'
         for station, (station_lng, station_lat) in stops.items():
-            meters = round(111_195 * hypot((lng - station_lng) * cos(radians(station_lat)), lat - station_lat))
+            meters = round(approx_meters(lng, lat, station_lng, station_lat))
             if meters <= 700 and (name not in nearby[station] or meters < nearby[station][name]['distance']):
                 nearby[station][name] = {'name': name, 'distance': meters, 'summary': summary, 'lng': lng, 'lat': lat}
     return {name: sorted(places.values(), key=lambda place: (place['distance'], place['name']))[:5]
@@ -180,7 +179,7 @@ def nearby_youbike(stops):
                 continue
             address = str(low.get('ar') or '').strip()
             for station, (station_lng, station_lat) in stops.items():
-                meters = round(111_195 * hypot((lng - station_lng) * cos(radians(station_lat)), lat - station_lat))
+                meters = round(approx_meters(lng, lat, station_lng, station_lat))
                 if meters <= 450 and (name not in nearby[station] or meters < nearby[station][name]['distance']):
                     nearby[station][name] = {'name': name, 'distance': meters, 'capacity': cap, 'address': address, 'lng': lng, 'lat': lat}
     return {name: sorted(sites.values(), key=lambda site: (site['distance'], site['name']))[:4]
@@ -350,7 +349,7 @@ def group_hubs(stops, elements):
         raw_kind = tags.get('amenity') or tags.get('shop') or tags.get('office') or tags.get('building') or tags.get('landuse') or ''
         kind = HUB_KIND.get(raw_kind, '重要設施')
         for station, (station_lng, station_lat) in stops.items():
-            meters = round(111_195 * hypot((lng - station_lng) * cos(radians(station_lat)), lat - station_lat))
+            meters = round(approx_meters(lng, lat, station_lng, station_lat))
             key = normalized(name)
             if meters <= 700 and (key not in nearby[station] or meters < nearby[station][key]['distance']):
                 item = {'name': name, 'kind': kind, 'distance': meters, 'lng': lng, 'lat': lat}
@@ -385,7 +384,7 @@ def catchment_population(station_lng, station_lat, primary_district, district_po
     for dist, (d_lng, d_lat) in DISTRICT_CENTERS.items():
         if dist not in district_pop:
             continue
-        meters = round(111_195 * hypot((d_lng - station_lng) * cos(radians(station_lat)), d_lat - station_lat))
+        meters = round(approx_meters(d_lng, d_lat, station_lng, station_lat))
         if dist == primary_district or meters <= 6000:
             picked.append((0 if dist == primary_district else meters, dist))
     picked.sort()
@@ -584,7 +583,7 @@ def _zh_month(ym):
 
 
 def _entrance_state(entrances, ref_date):
-    open_list, unknown_list, closed_notes, future_notes = [], [], [], []
+    closed_notes, future_notes = [], []
     for e in entrances:
         h = e.get('history') or {}
         code = e.get('code') or e.get('label') or ''
@@ -592,19 +591,16 @@ def _entrance_state(entrances, ref_date):
         closed = h.get('closed')
         reopened = h.get('reopened')
         if ref_date and not opened:
-            unknown_list.append(e)
             continue
         if ref_date and opened and opened > ref_date:
             future_notes.append(f'{code} 號出口在 {_zh_date(opened)} 才啟用')
             continue
         if ref_date and closed and closed <= ref_date and (not reopened or ref_date < reopened):
             closed_notes.append(f'{code} 號出口當時施工封閉中')
-            continue
-        open_list.append(e)
-    return open_list, unknown_list, closed_notes, future_notes
+    return closed_notes, future_notes
 
 
-def _compose_story(station_name, payload, lines, stats, period=None):
+def _compose_story(station_name, payload, lines, period=None):
     parts = []
     ref_date = (period + '-31') if period and len(period) == 7 else period
     opened_raw = (payload.get('opening') or {}).get('date')
@@ -626,7 +622,7 @@ def _compose_story(station_name, payload, lines, stats, period=None):
 
     entrances = payload.get('entrances') or []
     if entrances and ref_date:
-        _, _, closed_notes, future_notes = _entrance_state(entrances, ref_date)
+        closed_notes, future_notes = _entrance_state(entrances, ref_date)
         if closed_notes or future_notes:
             parts.append('當時出口異動：' + '、'.join(closed_notes + future_notes) + '。')
 
@@ -635,7 +631,7 @@ def _compose_story(station_name, payload, lines, stats, period=None):
 
 
 def get_station_info(name, period=None):
-    station_name = name.removesuffix('站') if name == '大橋頭站' else name
+    station_name = canonical(name)
     with database() as db:
         search_schema(db, SCHEMA)
         match = db.execute('SELECT payload FROM stations WHERE name=%s', (station_name,)).fetchone()
@@ -649,7 +645,7 @@ def get_station_info(name, period=None):
             payload['period'] = period
         if stats:
             payload['latestStats'] = stats
-        payload['story'] = _compose_story(station_name, payload, lines, stats, period)
+        payload['story'] = _compose_story(station_name, payload, lines, period)
         return payload
 
 

@@ -30,8 +30,12 @@ def hospital_name(value):
     return simplified(value).split('(', 1)[0]
 
 
+def approx_meters(lng1, lat1, lng2, lat2):
+    return 111_195 * hypot((lng1 - lng2) * cos(radians(lat2)), lat1 - lat2)
+
+
 def distance(a, b):
-    return 111_195 * hypot((a[0] - b[0]) * cos(radians(b[1])), a[1] - b[1])
+    return approx_meters(a[0], a[1], b[0], b[1])
 
 
 def query_centers(stops):

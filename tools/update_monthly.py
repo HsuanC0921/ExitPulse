@@ -20,7 +20,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 
-import build_ref
 import import_od
 import od_postgres
 import rollback_month
@@ -130,7 +129,7 @@ def regenerate_default_json(latest_month: str):
             baseline = rows[-2]
     res = run_step(
         f'重產 od/default.json（{baseline} -> {latest_month}）',
-        ['tools/query_od.py', baseline, latest_month, '--start', '7', '--end', '10', '--limit', '500'],
+        ['tools/analyze_od.py', baseline, latest_month, '--start', '7', '--end', '10', '--limit', '500'],
         capture=True,
     )
     payload = json.loads(res.stdout)

@@ -77,7 +77,6 @@ def update_station_info():
 def update_district_population():
     """從內政部戶政司 ODRP014 抓取最近一期與去年同月雙北行政區人口數，寫入 data/district-pop.json。"""
     from collections import defaultdict
-    from datetime import date
 
     def fetch_month(ym: str) -> dict[str, int]:
         totals: dict[str, int] = defaultdict(int)
