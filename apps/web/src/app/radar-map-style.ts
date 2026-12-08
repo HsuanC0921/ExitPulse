@@ -18,7 +18,7 @@ export const LINES: Record<string, string> = {
 };
 
 /** 明暗共用同一張底圖，深色只是把燈調暗，樣式不換。 */
-export const STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 export type BasemapStyleId = 'positron' | 'liberty' | 'nlsc';
 
@@ -190,7 +190,7 @@ export function nlscStyle(dark: boolean): StyleSpecification {
 }
 
 export type MapColorProperty = 'background-color' | 'fill-color' | 'fill-outline-color' | 'line-color' | 'text-color' | 'text-halo-color';
-export type MapColor = AllPaintProperties[MapColorProperty];
+type MapColor = AllPaintProperties[MapColorProperty];
 export type MapPaint = { layer: string; property: MapColorProperty; day: MapColor; night: string };
 
 export function shadedPaint({ day, night }: MapPaint, shade: number): MapColor {

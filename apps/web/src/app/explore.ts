@@ -4,12 +4,14 @@ import { DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, shareReplay, switchMap, timer, type Observable, type Subscription } from 'rxjs';
 import {
-  DAY_LABELS, NETWORK_EVENTS, maskUncoveredExits, matchingEvents, amount, baselineIndex2017, distanceBands, stationRole, unusualDays, change, classifyStationPersonality, computeStationMetrics, dayName, diff, exploreErrorMessage, growth, hourlySvgPoints, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine,
+  DAY_LABELS, NETWORK_EVENTS, maskUncoveredExits, matchingEvents, amount, baselineIndex2017, distanceBands, stationRole, unusualDays, change, classifyStationPersonality, computeStationMetrics, dayName, diff, exploreErrorMessage, growth, hourlySvgPoints, isExitUncovered, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine,
   type CalendarAnswer, type CatalogAnswer, type DayType, type LeadersAnswer, type MatrixAnswer, type NetworkAnswer, type NetworkSort, type NetworkTableColumn,
   type Relation, type RelationSort, type RelationTableColumn, type StationAnswer, type TableSortDir, type TrendAnswer,
 } from './explore-model';
 import { formatDailyTrips, lineWidth, glue } from './radar-model';
 import { buildCsv, downloadCsv, exportBasis, type CsvCell } from './csv-export';
+import { timeRange } from './daylight';
+import { LINES, PAGE } from './radar-map-style';
 import { ExploreCoverage } from './explore-coverage';
 import { Hint, type HintEntry } from './hint';
 import { MonthCalendar } from './month-calendar';
@@ -36,9 +38,7 @@ export type ExploreLayer = {
   focusedRelation?: string | null;
 };
 
-const LINE_NAMES: Record<string, string> = { BL: '板南線', BR: '文湖線', G: '松山新店線', R: '淡水信義線', O: '中和新蘆線', Y: '環狀線' };
 const BANDS = [['0-24', '全天'], ['7-10', '07–10'], ['10-16', '10–16'], ['16-19', '16–19'], ['17-20', '晚尖峰 17–20'], ['19-24', '19–24']] as const;
-const PAGE = 30;
 const MAP_ARCS = 25;
 const MAP_RANKS = 10;
 
@@ -88,8 +88,8 @@ export class Explore implements OnDestroy {
   readonly showMap = output<void>();
   readonly switchMode = output<ExploreMode>();
 
-  readonly lineCodes = Object.keys(LINE_NAMES);
-  readonly lineNames = LINE_NAMES;
+  readonly lineCodes = Object.keys(LINES);
+  readonly lineNames = LINES;
   readonly bands = BANDS;
   readonly dayLabels = DAY_LABELS;
   readonly dayTypes: DayType[] = ['weekday', 'workday', 'weekend', 'all'];
@@ -232,10 +232,7 @@ export class Explore implements OnDestroy {
   readonly periodText = computed(() => this.describe(this.period()));
   readonly periodBaseText = computed(() => periodLabel(this.period(), this.days()));
   readonly periodDate = computed(() => periodLabel(this.date(), this.days()));
-  readonly hoursText = computed(() => {
-    const [start, end] = this.band().split('-');
-    return this.band() === '0-24' ? '全天' : `${start.padStart(2, '0')}:00–${end.padStart(2, '0')}:00`;
-  });
+  readonly hoursText = computed(() => timeRange(this.band()));
   readonly compareText = computed(() => {
     const c = this.comparePeriod();
     if (!c) return '';
@@ -270,8 +267,7 @@ export class Explore implements OnDestroy {
   /** 匯入資料的目的站沒涵蓋這站，出站 0 不是真的沒人出站。舊版 API 沒有 exitCovered 時，退回用「有進站、出站與來源全 0」推論。 */
   readonly exitGap = computed(() => {
     const a = this.stationAnswer();
-    if (!a || !a.present) return false;
-    return a.exitCovered === false || (a.exitCovered === undefined && (a.entries ?? 0) > 0 && a.exits === 0 && a.inboundTotal === 0);
+    return !!a?.present && isExitUncovered(a);
   });
   readonly stationPersonality = computed(() => {
     const a = this.stationAnswer();
@@ -386,14 +382,6 @@ export class Explore implements OnDestroy {
     this.stopPlayback();
     this.band.set(`${band.start}-${band.end}`);
   }
-  readonly eventSummary = computed(() => {
-    const ev = (this.stationAnswer() ?? this.networkAnswer())?.events;
-    if (!ev) return '';
-    const tags: string[] = [];
-    if (ev.offDays.length) tags.push(`含國定假日 ${ev.offDays.length} 天（${ev.offDays.map(d => `${+d.date.slice(5, 7)}/${+d.date.slice(8)} ${d.note?.split('/').pop() ?? ''}`).slice(0, 3).join('、')}${ev.offDays.length > 3 ? '等' : ''}）`);
-    if (ev.makeupDays.length) tags.push(`含補班日 ${ev.makeupDays.length} 天（${ev.makeupDays.map(d => `${+d.date.slice(5, 7)}/${+d.date.slice(8)}`).slice(0, 2).join('、')}）`);
-    return tags.join('、');
-  });
   /** 事件註記拆成「標題」與「明細項目」，明細每一項不可從中間斷行，括號跟著頭尾兩項，避免括號孤立或詞被切開。 */
   readonly eventNotes = computed(() => {
     const ev = (this.stationAnswer() ?? this.networkAnswer())?.events;
@@ -685,7 +673,10 @@ export class Explore implements OnDestroy {
     const known = rows.filter((r): r is { station: string; d: number } => r.d != null && r.d !== 0);
     if (!known.length) return null;
     const up = known.reduce((a, b) => b.d > a.d ? b : a), down = known.reduce((a, b) => b.d < a.d ? b : a);
-    const say = (r: { station: string; d: number }) => ({ station: r.station, text: `${r.d > 0 ? '多' : '少'} ${amount(Math.abs(r.d)).value} ${amount(Math.abs(r.d)).unit}` });
+    const say = (r: { station: string; d: number }) => {
+      const qty = amount(Math.abs(r.d));
+      return { station: r.station, text: `${r.d > 0 ? '多' : '少'} ${qty.value} ${qty.unit}` };
+    };
     return { up: up.d > 0 ? say(up) : null, down: down.d < 0 ? say(down) : null };
   });
   readonly abs = Math.abs;
@@ -811,16 +802,11 @@ export class Explore implements OnDestroy {
     });
     effect(() => {
       if (this.activeSection() !== 'matrix') return;
-      const [start, end] = this.band().split('-');
-      void this.loadMatrix({ period: this.period(), days: this.days(), start, end, limit: '12' });
+      void this.loadMatrix(this.matrixParams());
     });
     effect(() => {
       if (this.activeSection() !== 'leaders' || this.sameAsCompare()) return;
-      const [start, end] = this.band().split('-');
-      const params: Record<string, string> = { period: this.period(), days: this.days(), start, end, limit: '10' };
-      const cmp = this.comparePeriod();
-      if (cmp) params['compare'] = cmp;
-      void this.loadLeaders(params);
+      void this.loadLeaders(this.leadersParams());
     });
     effect(() => {
       const peer = this.peerStation();
@@ -1061,29 +1047,23 @@ export class Explore implements OnDestroy {
     return !!availability && Object.keys(availability).length > 0 && !availability[station]?.months.length;
   }
   private datesForMonth(month: string) { return monthDates(month).filter(date => date >= this.firstDate()); }
-  private moveToAvailableMonth(months: readonly string[]) {
-    const current = this.month();
-    const value = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5));
-    const nearest = months.reduce((best, m) => Math.abs(value(m) - value(current)) < Math.abs(value(best) - value(current)) ? m : best, months[0]);
-    if (!nearest) return;
-    this.stopPlayback();
-    const day = Math.min(Number(this.date().slice(8)), monthDates(nearest).length);
-    this.month.set(nearest);
-    this.date.set(`${nearest}-${String(day).padStart(2, '0')}`);
-    this.availabilityNotice.set(`此站 ${nearest} 才有紀錄，已切換`);
+  private matrixParams(): Record<string, string> {
+    const [start, end] = this.band().split('-');
+    return { period: this.period(), days: this.days(), start, end, limit: '12' };
+  }
+  private leadersParams(): Record<string, string> {
+    const [start, end] = this.band().split('-');
+    const params: Record<string, string> = { period: this.period(), days: this.days(), start, end, limit: '10' };
+    const cmp = this.comparePeriod();
+    if (cmp) params['compare'] = cmp;
+    return params;
   }
   retry() { void this.load(this.request()); }
   retryCalendar() { void this.loadSide(this.mode() === 'station' ? this.station() : '', this.month()); }
   retryTrend() { void this.loadTrend(this.mode() === 'station' ? this.station() : '', this.days()); }
   retryCatalog() { void this.loadCatalog(); }
-  retryMatrix() { const [start, end] = this.band().split('-'); void this.loadMatrix({ period: this.period(), days: this.days(), start, end, limit: '12' }); }
-  retryLeaders() {
-    const [start, end] = this.band().split('-');
-    const params: Record<string, string> = { period: this.period(), days: this.days(), start, end, limit: '10' };
-    const cmp = this.comparePeriod();
-    if (cmp) params['compare'] = cmp;
-    void this.loadLeaders(params);
-  }
+  retryMatrix() { void this.loadMatrix(this.matrixParams()); }
+  retryLeaders() { void this.loadLeaders(this.leadersParams()); }
   sortRelationCol(col: RelationTableColumn) {
     if (this.relTableCol() === col) this.tableDir.set(this.tableDir() === 'desc' ? 'asc' : 'desc');
     else { this.relTableCol.set(col); this.tableDir.set(col === 'station' ? 'asc' : 'desc'); }
@@ -1278,7 +1258,6 @@ export class Explore implements OnDestroy {
 
   share(r: Relation) { return r.share == null ? '—' : r.share.toFixed(1) + '%'; }
   delta = change;
-  growthOf = growth;
 
   exportCsv(scope: 'list' | 'hourly' | 'trend' = 'list') {
     if (scope !== 'trend' && (this.loading() || this.failure() || this.unrecorded() || this.sameAsCompare())) return;

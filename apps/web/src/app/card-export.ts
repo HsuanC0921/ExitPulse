@@ -1,3 +1,4 @@
+import { downloadBlob } from './csv-export';
 import { formatDailyTrips, type Result } from './radar-model';
 
 export interface CardDataset {
@@ -137,13 +138,14 @@ function drawCardFooter(g: CanvasRenderingContext2D, font: string, summaryLine: 
   text(`資料來源：臺北市資料大平臺 臺北捷運每日分時各站 OD 流量統計${originHost}`, 64, 596, 17, 400, CARD_COLORS.muted);
 }
 
+function formatSignedPct(pct: number | null): string | null {
+  return pct == null ? null : `${pct >= 0 ? '+' : '−'}${Math.round(Math.abs(pct))}%`;
+}
+
 async function finishCardDownload(canvas: HTMLCanvasElement, filename: string): Promise<{ ok: true } | { ok: false; reason: string }> {
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return { ok: false, reason: '圖片產生失敗，請再試一次' };
-
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
-  URL.revokeObjectURL(url);
+  downloadBlob(filename, blob);
   return { ok: true };
 }
 
@@ -167,7 +169,7 @@ export async function exportPairCard(params: {
 
   const from = fromColor ?? CARD_COLORS.ink, to = toColor ?? CARD_COLORS.ink;
   const growth = r.baselineDaily > 0 ? (r.currentDaily / r.baselineDaily - 1) * 100 : null;
-  const pillText = growth == null ? '新路線／新增' : `${growth >= 0 ? '+' : '−'}${Math.round(Math.abs(growth))}%`;
+  const pillText = growth == null ? '新路線／新增' : formatSignedPct(growth)!;
   drawCardHeader(g, font, '臺北捷運人流變化情報', pillText, from, to);
 
   let curX = 64;
@@ -219,7 +221,7 @@ export async function exportStationCard(params: StationCardParams): Promise<{ ok
   const pct = compareEntries && dailyEntries != null && compareEntries > 0
     ? ((dailyEntries / compareEntries - 1) * 100)
     : null;
-  const pill = pct == null ? null : `${pct >= 0 ? '+' : '−'}${Math.round(Math.abs(pct))}%`;
+  const pill = formatSignedPct(pct);
   drawCardHeader(g, font, '臺北捷運單站人流快照', pill, accent);
 
   let curX = 64;
@@ -297,7 +299,7 @@ export async function exportNetworkCard(params: NetworkCardParams): Promise<{ ok
   const text = makeTextPainter(g, font);
 
   const pct = compareTotal && compareTotal > 0 ? ((totalEntries / compareTotal - 1) * 100) : null;
-  const pill = pct == null ? null : `${pct >= 0 ? '+' : '−'}${Math.round(Math.abs(pct))}%`;
+  const pill = formatSignedPct(pct);
   drawCardHeader(g, font, '臺北捷運全線人流統計', pill, '#0070bd', '#008659');
 
   const headline = metric === 'net' ? '全線各站淨進出分布' : '全線捷運旅次總覽';

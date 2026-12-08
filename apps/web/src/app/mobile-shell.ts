@@ -2,6 +2,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, signal } from '@angular/core';
 import { Brand } from './brand';
 import { moveControls } from './control-motion';
+import { readFold, writeFold } from './fold-preference';
 
 export type MobilePage = 'map' | 'list' | 'conditions' | 'detail';
 export type RadarView = 'pairs' | 'station' | 'network';
@@ -44,12 +45,12 @@ export class MobileShell {
     this.viewMenu.set(next);
     if (next) this.viewMenuOpened.emit();
   }
-  readonly cardOpen = signal(((): boolean => { try { return localStorage.getItem('exitpulse.card') !== 'closed'; } catch { return true; } })());
+  readonly cardOpen = signal(!readFold('card'));
   toggleCard() {
     const next = !this.cardOpen();
     moveControls(this.host, '.card-fold', this.injector);
     this.cardOpen.set(next);
-    try { localStorage.setItem('exitpulse.card', next ? 'open' : 'closed'); } catch { /* 只在這次有效 */ }
+    writeFold('card', !next);
   }
   readonly viewLabel = computed(() => ({ pairs: '兩站', station: '單站', network: '全線' })[this.view()]);
   pick(view: RadarView) { this.viewMenu.set(false); this.viewChange.emit(view); }

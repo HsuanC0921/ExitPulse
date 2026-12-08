@@ -473,3 +473,11 @@ export function distanceBands(origin: readonly [number, number] | null, rows: re
   for (const b of bands) b.share = b.daily / total * 100;
   return { bands, averageKm: weighted / total, unknown };
 }
+
+/** 判斷單站回覆是否受目的站缺漏影響（含舊版 API 無 exitCovered 欄位時的 fallback）。 */
+export function isExitUncovered(
+  a: { exitCovered?: boolean; entries?: number | null; exits?: number | null; inboundTotal?: number } | null | undefined,
+): boolean {
+  if (!a) return false;
+  return a.exitCovered === false || (a.exitCovered === undefined && (a.entries ?? 0) > 0 && (a.exits ?? 0) === 0 && (a.inboundTotal ?? 0) === 0);
+}

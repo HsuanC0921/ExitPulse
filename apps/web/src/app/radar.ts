@@ -19,10 +19,10 @@ import { Hint, type HintEntry } from './hint';
 import { Brand } from './brand';
 import { About } from './about';
 import { PairDetail } from './pair-detail';
-import { buildCsv, downloadCsv, exportBasis } from './csv-export';
+import { buildCsv, downloadBlob, downloadCsv, exportBasis } from './csv-export';
 import {
-  BANDS, BASEMAP_STYLES, DARK_MAP, DOT, EMPTY, FLAT_FLOW_LAYERS, FLOW, LIGHT_MAP, LINES, LOCAL_MAP, LOW_PITCH, MIN_TOWER_PITCH, NB,
-  NIGHT_STATION, OVERVIEW_PAIRS, PAGE, PHONE_STREET_PITCH, PHONE_STREET_ZOOM, PHONE_TOWER_PITCH, STREET_ZOOM, STYLE,
+  BANDS, BASEMAP_STYLES, DARK_MAP, EMPTY, FLAT_FLOW_LAYERS, FLOW, LIGHT_MAP, LINES, LOCAL_MAP, LOW_PITCH, MIN_TOWER_PITCH, NB,
+  NIGHT_STATION, OVERVIEW_PAIRS, PAGE, PHONE_STREET_PITCH, PHONE_STREET_ZOOM, PHONE_TOWER_PITCH, STREET_ZOOM,
   TOWER_PITCH, TRAVERSE_MS, TYPES, WEBGL_RESTORE_TIMEOUT, arcGeometry, buildingExtrusionColor, buildingLodFilter,
   dotColor, dotFill, isBasemapStyleId, lineRingElement, mapLightConfig,
   networkDotColor, nlscRasterPaint, nlscStyle, roadNightColor, shadedPaint, store, stored, type BasemapStyleId,
@@ -32,7 +32,7 @@ import { FirstQuery, type FirstQueryPreset } from './first-query';
 import { resolveStationInput } from './station-match';
 import { StationPreview, type Entrance, type StationInfo } from './station-preview';
 import { daylightAt } from './daylight';
-import { change, type NetworkAnswer } from './explore-model';
+import { DAY_LABELS, change, isExitUncovered, type NetworkAnswer } from './explore-model';
 import type { ElevatedFlow } from './radar-3d';
 import { COLLECTION_LIMIT, cleanItem, decodeLink, encodeLink, loadCollection, mergeItems, newItem, parseExport, saveCollection, serializeExport, today, type CollectionItem, type CollectionKind, type StorageLike } from './collection';
 import { FLOW_SAMPLES, SORTS, arrowCount, filterResults, formatDailyTrips, glue, lineWidth, readState, sortResults, sortValue, csvTable, writeState, type PairDayType, type Result, type SortKey, type ViewState } from './radar-model';
@@ -180,11 +180,11 @@ export class Radar implements OnDestroy {
   });
   readonly showPlaces = signal(false);
   /** 全線圓圈透明度 0–80%，記在本機 */
-  readonly dotTransparency = signal(((): number => { try { const v = Number(localStorage.getItem('exitpulse.dot')); return v >= 0 && v <= 80 ? v : 0; } catch { return 0; } })());
+  readonly dotTransparency = signal(((): number => { const raw = stored('exitpulse.dot'); const v = raw == null ? NaN : Number(raw); return v >= 0 && v <= 80 ? v : 0; })());
   setDotTransparency(value: string | number) {
     const percent = Math.min(80, Math.max(0, Math.round(Number(value) / 10) * 10));
     this.dotTransparency.set(percent);
-    try { localStorage.setItem('exitpulse.dot', String(percent)); } catch { /* 無痕模式存不了就只在本次有效 */ }
+    store('exitpulse.dot', String(percent));
     const map = this.map, k = 1 - percent / 100;
     if (!map?.getLayer('explore-circles')) return;
     map.setPaintProperty('explore-circles', 'circle-opacity', dotFill(k));
@@ -232,19 +232,19 @@ export class Radar implements OnDestroy {
     this.mapOnly.set(next);
     this.mapOnlyButton()?.nativeElement.focus({ preventScroll: true });
   }
-  readonly toolsCollapsed = signal(((): boolean => { try { return localStorage.getItem('exitpulse.tools') === 'closed'; } catch { return false; } })());
+  readonly toolsCollapsed = signal(readFold('tools'));
   toggleTools() {
     const next = !this.toolsCollapsed();
     if (next) this.closeMenus();
     this.toolsCollapsed.set(next);
-    try { localStorage.setItem('exitpulse.tools', next ? 'closed' : 'open'); } catch { /* 不能存就只在這次有效 */ }
+    writeFold('tools', next);
   }
-  readonly barHidden = signal(((): boolean => { try { return localStorage.getItem('exitpulse.bar') === 'closed'; } catch { return false; } })());
+  readonly barHidden = signal(readFold('bar'));
   toggleBar() {
     const next = !this.barHidden();
     this.moveMapControls('.bar-handle, .map-tools, .map-only-toggle');
     this.barHidden.set(next);
-    try { localStorage.setItem('exitpulse.bar', next ? 'closed' : 'open'); } catch { /* 不能存就只在這次有效 */ }
+    writeFold('bar', next);
   }
   private moveMapControls(selector: string) {
     const workspace = this.mapElement().nativeElement.closest('.workspace');
@@ -393,7 +393,7 @@ export class Radar implements OnDestroy {
 
   private datasetDayType(d: Dataset): PairDayType { return d.daysType ?? (d.weekend ? 'weekend' : 'weekday'); }
   private dayTypeLabel(dt: PairDayType, long = false) {
-    return dt === 'workday' ? '純工作日' : dt === 'weekend' ? '週末' : (long ? '週一至週五' : '平日');
+    return long && dt === 'weekday' ? '週一至週五' : DAY_LABELS[dt];
   }
   private dayTypeParams(dt: PairDayType): Record<string, string | boolean> {
     return dt === 'workday' ? { days: 'workday' } : { weekend: dt === 'weekend' };
@@ -1881,7 +1881,7 @@ export class Radar implements OnDestroy {
         const periodLabel = (explorer.unit() === 'date' ? explorer.periodDate() : explorer.periodBaseText()) + ' · ' + explorer.hoursText();
         const diffPct = ans.compare && ans.compareEntries ? Math.round((ans.entries / ans.compareEntries - 1) * 1000) / 10 : stats?.yoyPct ?? null;
         const diffLabel = ans.compare && ans.compareEntries ? '較對照期' : '較去年同月';
-        const exitUncovered = ans.exitCovered === false || (ans.exitCovered === undefined && ans.entries > 0 && (ans.exits ?? 0) === 0 && (ans.inboundTotal ?? 0) === 0);
+        const exitUncovered = isExitUncovered(ans);
         return {
           periodLabel,
           entries: Math.round(ans.entries),
@@ -2374,10 +2374,7 @@ export class Radar implements OnDestroy {
   }
 
   exportCollection() {
-    const url = URL.createObjectURL(new Blob([serializeExport(this.collection())], { type: 'application/json;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = `exitpulse-收藏-${today()}.json`; a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(`exitpulse-收藏-${today()}.json`, new Blob([serializeExport(this.collection())], { type: 'application/json;charset=utf-8' }));
     this.collectionNotice.set('已下載收藏檔');
   }
 
@@ -2624,11 +2621,6 @@ export class Radar implements OnDestroy {
       this.exploreLayer()?.circles.find(c => c.station === station)?.radius);
   }
 
-  fitRankedStations() {
-    const focus = this.exploreLayer()?.focus;
-    if (focus) this.fitExploreStations([focus, ...this.rankedStations().map(station => station.station)]);
-  }
-
   private visibleStationCircles() {
     const layer = this.exploreLayer(), limit = this.stationArcLimit();
     if (!layer) return [];
@@ -2807,17 +2799,13 @@ export class Radar implements OnDestroy {
   }
 
   /** 路線外框、主色與細中心軌道線同步隨明暗與流向退讓，兼顧辨識度而不搶流向主色。 */
-  private networkOpacity(shade = this.lighting()) {
-    return (shade >= .5 ? .9 : .9) * (this.displayedStreams.length ? .38 : 1);
-  }
-
   private syncMetroNetworkPaint(shade = this.lighting()) {
     const map = this.map;
     if (!map) return;
     const dark = shade >= .5, factor = this.displayedStreams.length ? .38 : 1;
     map.setPaintProperty('metro-network-casing', 'line-color', dark ? '#0f1316' : '#ffffff');
     map.setPaintProperty('metro-network-casing', 'line-opacity', (dark ? .9 : .95) * factor);
-    map.setPaintProperty('metro-network', 'line-opacity', this.networkOpacity(shade));
+    map.setPaintProperty('metro-network', 'line-opacity', .9 * factor);
     map.setPaintProperty('metro-network-core', 'line-opacity', (dark ? .3 : .5) * factor);
   }
 
@@ -3007,13 +2995,13 @@ export class Radar implements OnDestroy {
     }
     this.dismissInstallBanner();
   }
-  readonly installBannerClosed = signal(((): boolean => { try { return localStorage.getItem('exitpulse.install') === 'no'; } catch { return false; } })());
+  readonly installBannerClosed = signal(stored('exitpulse.install') === 'no');
   /** 按「稍後」後，提示條改成告訴使用者之後去哪裡補裝，幾秒後收掉。 */
   readonly installLater = signal(false);
   dismissInstallBanner(later = false) {
     this.installBannerClosed.set(true);
     if (later) { this.installLater.set(true); setTimeout(() => this.installLater.set(false), 6000); }
-    try { localStorage.setItem('exitpulse.install', 'no'); } catch { /* 只在這次有效 */ }
+    store('exitpulse.install', 'no');
   }
   /** 有系統安裝視窗就直接叫出，沒有（iPhone 等）就展開手動步驟。 */
   async installAction() {

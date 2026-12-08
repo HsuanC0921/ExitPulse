@@ -21,11 +21,14 @@ export function buildCsv(meta: ReadonlyArray<readonly [string, CsvCell]>, header
 }
 
 // 觸發瀏覽器下載
-export function downloadCsv(filename: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: filename });
-  link.click();
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
   URL.revokeObjectURL(url);
+}
+
+export function downloadCsv(filename: string, text: string): void {
+  downloadBlob(filename, new Blob([text], { type: 'text/csv;charset=utf-8' }));
 }
 
 // 每份匯出都帶的固定說明：資料來源、方法與匯出時間
