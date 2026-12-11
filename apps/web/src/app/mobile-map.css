@@ -12,6 +12,7 @@
   .layer-options label.mobile-only-row { display: flex; }
   .sheet-scrim { position: absolute; inset: 0; z-index: 5; display: block; background: none; }
   .layer-options { position: fixed; top: calc(var(--tools-end) + 6px); left: max(8px, var(--safe-left)); right: max(8px, var(--safe-right)); width: auto; max-height: calc(100dvh - var(--tools-end) - var(--safe-bottom) - 14px); overflow-y: auto; overscroll-behavior: contain; padding-top: 4px; }
+  .layer-options { background: var(--panel); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .place-options { width: auto; max-height: calc(100dvh - var(--tools-end) - var(--safe-bottom) - 14px); }
   .sheet-close { top: -4px; margin-top: -4px; padding-right: 4px; }
   .sheet-close svg { width: 18px; height: 18px; }
@@ -50,6 +51,7 @@
   .tower-key, .tower-key:has(+ .map-rank-focus) { top: calc(var(--tools-end) + 8px); left: max(12px, var(--safe-left)); right: auto; }
   .tower-key + .map-rank-focus { top: calc(var(--tools-end) + 60px); }
   .map-tools { left: auto; display: grid; grid-auto-flow: column; grid-auto-columns: var(--map-tool-size); grid-template-rows: var(--map-tool-size); gap: 0; padding: var(--map-tools-inset); }
+  .map-tools { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--panel); }
   .map-tools > :is(button, details) { width: var(--map-tool-size); min-width: var(--map-tool-size); }
   .map-tools > app-about { position: absolute; }
   .map-tools > details > summary, .map-tools > button { width: 100%; min-width: 0; }
