@@ -8,7 +8,7 @@
 
 ### Requirement: SQL 與輸入驗證不得形成命令或查詢注入
 
-API SHALL 在入口驗證月份、日期、時段、日型與站名；SQL 值 SHALL 全數使用參數化查詢，動態識別字 SHALL 使用安全識別字組合方式，分析程序不得把使用者輸入交給 shell。
+API SHALL 在入口驗證月份、日期、時段、日型與站名。SQL 值 SHALL 全數使用參數化查詢，動態識別字 SHALL 使用安全識別字組合方式，分析程序不得把使用者輸入交給 shell。
 
 #### Scenario: 使用者送出非法或類似命令列選項的站名
 - **WHEN** API 收到不合法月份、時段、空白站名或以 `-` 開頭的站名
@@ -20,7 +20,7 @@ API SHALL 在入口驗證月份、日期、時段、日型與站名；SQL 值 SH
 
 ### Requirement: 機密設定與唯讀服務界線
 
-正式服務 SHALL 從環境變數讀取連線與通知設定；`.env` 與資料檔不得進版本庫，公開 API SHALL 維持唯讀且不要求使用者帳號或保存權杖。
+正式服務 SHALL 從環境變數讀取連線與通知設定。`.env` 與資料檔不得進版本庫。公開 API SHALL 維持唯讀且不要求使用者帳號或保存權杖。
 
 #### Scenario: 啟動正式 API
 - **WHEN** API 啟動並連接 PostgreSQL
@@ -68,7 +68,7 @@ API SHALL 驗證輸入、限制單一來源請求速率、限制分析佇列及�
 
 #### Scenario: 驗收後端資料行為
 - **WHEN** 驗收者執行 `python -m unittest discover -s tests`
-- **THEN** 單元測試 SHALL 全數通過；已設定資料庫時，DB 合約測試 SHALL 實際執行並通過
+- **THEN** 單元測試 SHALL 全數通過。已設定資料庫時，DB 合約測試 SHALL 實際執行並通過
 
 #### Scenario: 驗收端到端發布行為
 - **WHEN** 候選版本進入發布驗收
@@ -80,6 +80,6 @@ API SHALL 驗證輸入、限制單一來源請求速率、限制分析佇列及�
 
 ## 基準紀錄
 
-- `deploy/systemd/exitpulse-monthly.timer` 每日 `03:30` 檢查月資料，`deploy/systemd/exitpulse-aux.timer` 每週日 `04:15` 更新輔助資料；`deploy/update-all.sh` 以失敗 trap 呼叫 `tools/notify.py`。
+- `deploy/systemd/exitpulse-monthly.timer` 每日 `03:30` 檢查月資料，`deploy/systemd/exitpulse-aux.timer` 每週日 `04:15` 更新輔助資料。`deploy/update-all.sh` 以失敗 trap 呼叫 `tools/notify.py`。
 - `.github/workflows/ci.yml` 先驗證 OpenSpec 主規格、進行中的變更及封存變更。通過後才執行 Python 測試、前端測試與建置，安全掃描獨立執行。沒有資料庫時會略過 DB 合約測試。`tools/smoke.py` 與 Playwright E2E 另行執行。
 - 測試件數、通過與略過情形依當次輸出記錄，驗收紀錄見 [docs/PROGRESS.md](../../../docs/PROGRESS.md)。

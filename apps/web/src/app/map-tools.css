@@ -200,7 +200,7 @@
   font-weight: var(--weight-action);
 }
 .map-tools-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.map-about-action { border-color: transparent; background: transparent; }
+.map-about-action { width: 100%; margin-bottom: var(--sp-2); }
 @media (min-width: 721px) and (max-width: 960px) {
   :where(app-root[data-layout='wide']) {
     .map-tools :is(.map-locate-btn, .map-fit-btn, .map-about, .tower-switch, .theme-switch) { display: none; }

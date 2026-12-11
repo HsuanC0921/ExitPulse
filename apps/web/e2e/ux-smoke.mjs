@@ -8,6 +8,7 @@ import { verifyLocalAcceptance } from './local-acceptance.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist/web/browser');
+const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'));
 const API_ORIGIN = new URL(process.env.EXITPULSE_API_ORIGIN || 'http://127.0.0.1:5011');
 
 const MIME = {
@@ -82,9 +83,89 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
 
+async function verifyAbout(browser, baseUrl) {
+  const layouts = [
+    { width: 1440, height: 900, mobile: false },
+    { width: 320, height: 568, mobile: true },
+    { width: 390, height: 844, mobile: true },
+  ];
+  for (const { width, height, mobile } of layouts) {
+    const context = await browser.newContext({
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
+    });
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      const pageErrors = [];
+      page.on('pageerror', error => pageErrors.push(error.message));
+      await page.goto(baseUrl);
+      const collapsed = page.getByRole('button', { name: '展開地圖工具', exact: true });
+      if (await collapsed.isVisible()) await collapsed.click();
+      const tools = page.locator('.layer-menu > summary');
+      const about = page.getByRole('button', { name: mobile ? '關於與授權' : '關於', exact: true });
+      if (mobile) await tools.tap();
+      if (mobile) await about.tap();
+      else await about.click();
+
+      const dialog = page.getByRole('dialog', { name: '關於 ExitPulse' });
+      const versionLabel = dialog.getByText(`版本 ${version}`, { exact: true });
+      await versionLabel.waitFor();
+      await dialog.getByRole('heading', { name: '資料來源', exact: true }).waitFor();
+      const scrollable = dialog.locator('.body');
+      const scrolled = await scrollable.evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop > 0 && el.scrollWidth === el.clientWidth;
+      });
+      assert(scrolled, `The ${width}px About dialog should scroll vertically without horizontal overflow`);
+      const bounds = await dialog.boundingBox();
+      assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width
+        && bounds.y + bounds.height <= height, `The ${width}px About dialog should stay within the viewport`);
+      const versionIsOnTop = await versionLabel.evaluate(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+      assert(versionIsOnTop, 'Version should stay visible while reading the last section');
+
+      if (mobile) await dialog.getByRole('button', { name: '關閉' }).tap();
+      else await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      const opener = mobile ? tools : about;
+      assert(await opener.evaluate(el => el === document.activeElement), 'Closing About should return focus to its opener');
+      if (!mobile) {
+        let fail = true;
+        let intro = '重試後的資料說明';
+        await page.route('**/about.json', async route => {
+          if (fail) await route.fulfill({ status: 503, body: '' });
+          else {
+            const response = await route.fetch();
+            const data = await response.json();
+            data.intro = intro;
+            await route.fulfill({ response, json: data });
+          }
+        });
+        await about.click();
+        await dialog.getByRole('alert').waitFor();
+        assert(await versionLabel.isVisible(), 'Version remains visible if the notices cannot load');
+        fail = false;
+        await dialog.getByRole('button', { name: '重試' }).click();
+        await dialog.getByText(intro, { exact: true }).waitFor();
+        await dialog.getByRole('button', { name: '關閉' }).click();
+        intro = '更新後的資料說明';
+        await about.click();
+        await dialog.getByText(intro, { exact: true }).waitFor();
+      }
+      assert(pageErrors.length === 0, `${width}px About page errors: ${pageErrors.join(', ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+  console.log(`PASS 17: About shows ${version} and stays usable at 1440px, 320px and 390px`);
+}
+
 (async () => {
   const { chromium } = loadPlaywright();
-  const targetUrl = process.env.EXITPULSE_BASE_URL;
+  const aboutOnly = process.env.EXITPULSE_ABOUT_ONLY === '1';
+  const targetUrl = process.env.EXITPULSE_BASE_URL || (aboutOnly ? undefined : 'http://127.0.0.1:4200');
   const local = targetUrl ? null : await startStaticWithProxy();
   const baseUrl = targetUrl || local.baseUrl;
   console.log('ExitPulse E2E smoking:', baseUrl);
@@ -107,10 +188,16 @@ function assert(cond, msg) {
   page.on('pageerror', e => pageErrors.push(String(e)));
 
   try {
+    if (aboutOnly) {
+      await verifyAbout(browser, baseUrl);
+      return;
+    }
     // --- 1. FirstQuery keyboard selection (ArrowDown, Escape, Enter) & station code BL12 ---
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     const fqInput = page.locator('#first-query-station');
     await fqInput.waitFor({ state: 'visible', timeout: 15000 });
+    assert(await page.evaluate(() => typeof window.ng?.getComponent === 'function'),
+      'Full acceptance needs the Angular development server. Set EXITPULSE_ABOUT_ONLY=1 to check a production build.');
     await page.waitForTimeout(800);
 
     await fqInput.fill('南港');
@@ -305,11 +392,7 @@ function assert(cond, msg) {
     await page.locator('.map-tools button', { hasText: '全圖' }).first().click();
     await page.waitForFunction(() => document.querySelector('button.map-angle')?.getAttribute('aria-pressed') === 'false', null, { timeout: 3000 });
 
-    await page.locator('button.map-about').click();
-    const aboutText = await page.locator('app-about dialog').innerText();
-    assert(aboutText.includes('v1.5.2'), 'About dialog must mention v1.5.2');
-    await page.locator('app-about button.close').click();
-    console.log('PASS 5: Pairs auto-update, manual swap, 3D lowAngle exit & About v1.5.2');
+    console.log('PASS 5: Pairs auto-update, manual swap and 3D lowAngle exit');
 
     // OpenSpec map-workspace: the legend switch must not remove month controls.
     await page.locator('.ranking ol li button').first().click();
@@ -393,6 +476,7 @@ function assert(cond, msg) {
     assert(consoleErrors.length === 0, `Console errors: ${JSON.stringify(consoleErrors)}`);
     assert(pageErrors.length === 0, `Page errors: ${JSON.stringify(pageErrors)}`);
     await verifyLocalAcceptance(browser, context, page, baseUrl);
+    await verifyAbout(browser, baseUrl);
     console.log('ALL_E2E_SMOKE_PASSED (0 console/page errors on the standard desktop page)');
   } finally {
     await browser.close();

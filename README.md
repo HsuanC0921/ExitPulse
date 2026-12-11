@@ -1,6 +1,6 @@
 # ExitPulse｜臺北捷運旅次變化雷達
 
-![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-1d2125)
+[![GitHub Release](https://img.shields.io/github/v/release/HsuanC0921/ExitPulse?label=version)](https://github.com/HsuanC0921/ExitPulse/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Angular 22](https://img.shields.io/badge/Angular-22-dd0031)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3-009688)
@@ -96,6 +96,8 @@ npm --prefix apps/web test             # 前端單元測試
 npm --prefix apps/web run build        # 正式建置
 npm --prefix apps/web run test:e2e     # Playwright 瀏覽器煙霧測試（零 Console 錯誤）
 ```
+
+完整瀏覽器驗收預設連到 `http://127.0.0.1:4200`，請先啟動 Angular 開發伺服器與 API。可用 `EXITPULSE_BASE_URL` 切換網址。只驗正式頁面的「關於」時，設定 `EXITPULSE_ABOUT_ONLY=1`。
 
 在全新的 Linux 主機部署正式環境（需 Docker 與 Compose）：
 

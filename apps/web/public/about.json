@@ -1,0 +1,215 @@
+{
+  "intro": "捷運旅次變化雷達，用來比較兩個月份之間，各站往來人流的增減。這是個人作品，不是臺北捷運公司或臺北市政府的官方服務，彼此沒有隸屬關係。",
+  "sections": [
+    {
+      "title": "數字代表什麼",
+      "items": [
+        [
+          {
+            "text": "統計的是閘門的進站與出站人次，不是完整行程，也看不出轉乘走了哪一條路線。"
+          }
+        ],
+        [
+          {
+            "text": "地圖上的弧線是起訖兩站之間的示意，不是實際行車路線。"
+          }
+        ],
+        [
+          {
+            "text": "資料是事後的月統計，不是即時資訊，也不保證完整。請勿作為營運、投資或法律判斷的唯一依據。"
+          }
+        ]
+      ]
+    },
+    {
+      "title": "資料來源",
+      "items": [
+        [
+          {
+            "text": "臺北捷運每日分時各站 OD 流量統計資料",
+            "href": "https://data.taipei/dataset/detail?id=63f31c7e-7fc3-418b-bd82-b95158755b4d"
+          },
+          {
+            "text": "，臺北市資料大平臺，適用政府資料開放授權條款第 1 版，實際以資料集頁面標示為準。"
+          }
+        ],
+        [
+          {
+            "text": "捷運路線與車站座標來自 OpenStreetMap。"
+          }
+        ],
+        [
+          {
+            "text": "國定假日與補班日來自 "
+          },
+          {
+            "text": "TaiwanCalendar",
+            "href": "https://github.com/ruyut/TaiwanCalendar"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "景點、出口與設施資訊來自觀光署、臺北市資料大平臺，周邊公共自行車來自雙北交通局 YouBike 2.0 公開資料（依各站實際收錄顯示），授權依各資料集頁面。"
+          }
+        ],
+        [
+          {
+            "text": "周邊商場、大學、鐵路與轉運站來自 "
+          },
+          {
+            "text": "Wikidata（CC0）",
+            "href": "https://www.wikidata.org/"
+          },
+          {
+            "text": "，依各站實際收錄顯示。設施清單依公開資料整理，不保證完整，部分地點可能缺漏。"
+          }
+        ],
+        [
+          {
+            "text": "醫院來源包括 "
+          },
+          {
+            "text": "臺北市醫院清冊",
+            "href": "https://data.gov.tw/dataset/121182"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "新北市醫院地址清單",
+            "href": "https://data.ntpc.gov.tw/datasets/85bfcaa8-9932-4d06-a2ec-731171191883"
+          },
+          {
+            "text": "和"
+          },
+          {
+            "text": "國土測繪中心設施座標",
+            "href": "https://data.gov.tw/dataset/139250"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "臺北市客運轉運站優先採用"
+          },
+          {
+            "text": "臺北市公運處轉運站資料",
+            "href": "https://data.taipei/dataset/detail?id=78d3bc44-f897-49b6-8294-a1bf3966f648"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "各行政區現住人口統計來自內政部戶政司開放資料 API（依各站實際收錄顯示）。"
+          }
+        ],
+        [
+          {
+            "text": "車站歷史沿革未有官方條目時，若有收錄中文維基百科摘要，依 "
+          },
+          {
+            "text": "CC BY-SA 4.0",
+            "href": "https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant"
+          },
+          {
+            "text": " 授權並於卡片附上原文連結。"
+          }
+        ]
+      ]
+    },
+    {
+      "title": "地圖與圖資",
+      "items": [
+        [
+          {
+            "text": "© "
+          },
+          {
+            "text": "OpenStreetMap contributors",
+            "href": "https://www.openstreetmap.org/copyright"
+          },
+          {
+            "text": "，依 ODbL 授權。"
+          }
+        ],
+        [
+          {
+            "text": "向量底圖與樣式由 "
+          },
+          {
+            "text": "OpenFreeMap",
+            "href": "https://openfreemap.org"
+          },
+          {
+            "text": " 提供，© "
+          },
+          {
+            "text": "OpenMapTiles",
+            "href": "https://www.openmaptiles.org/"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "臺灣通用電子地圖（WMTS）來自"
+          },
+          {
+            "text": "內政部國土測繪中心",
+            "href": "https://maps.nlsc.gov.tw/"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "地點搜尋使用 "
+          },
+          {
+            "text": "Photon",
+            "href": "https://photon.komoot.io/"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "地圖引擎為 MapLibre GL JS，圖示為 "
+          },
+          {
+            "text": "Lucide",
+            "href": "https://lucide.dev/"
+          },
+          {
+            "text": "。"
+          }
+        ],
+        [
+          {
+            "text": "圖磚與地點搜尋由這些第三方服務直接提供，你的瀏覽器會向它們發出請求。"
+          }
+        ]
+      ]
+    },
+    {
+      "title": "本專案",
+      "items": [
+        [
+          {
+            "text": "程式碼依 MIT 授權釋出。上列外部資料與服務各自適用自己的條款，散布或商用前請以原頁面規範為準。"
+          }
+        ]
+      ]
+    }
+  ]
+}

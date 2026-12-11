@@ -178,6 +178,7 @@
           <button type="button" class="map-fit-action" (click)="resetMap(); closeMenus(true)">回到全圖</button>
           <button type="button" (click)="toggleMapFullscreen()">全螢幕地圖</button>
         </div>
+        <button type="button" class="map-about-action" (click)="closeMenus(true); about.open()">關於與授權</button>
         <details class="layer-group" [open]="!phone()">
           <summary>圖層<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div class="map-metric segmented basemap-styles" role="group" aria-label="底圖風格">
@@ -245,11 +246,10 @@
         }
         <div class="map-tools-footer">
           <a class="layer-source" href="https://data.taipei/dataset/detail?id=63f31c7e-7fc3-418b-bd82-b95158755b4d" target="_blank" rel="noopener">資料來源<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
-          <button type="button" class="map-about-action" (click)="closeMenus(true); about.open()">關於與授權</button>
         </div>
       </div>
     </details>
-    <button type="button" class="map-reset map-about" data-tip="資料來源、授權與免責聲明" (click)="about.open()">
+    <button type="button" class="map-reset map-about" aria-label="關於" data-tip="資料來源、授權與免責聲明" (click)="about.open()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>關於</span>
     </button>
     <app-about #about />
