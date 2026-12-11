@@ -144,7 +144,7 @@ export class StationPreview {
       .trim();
   });
 
-  readonly hasEntranceHistory = computed(() => this.entrancesAtPeriod().some(e => !!e.history));
+  readonly hasEntranceHistory = computed(() => this.info()?.entrances.some(e => !!e.history) ?? false);
   readonly accessibleExitCount = computed(() => this.entrancesAtPeriod().filter(e => e.accessible).length);
 
   walkMinutes(meters: number) {

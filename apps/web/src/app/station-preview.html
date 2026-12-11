@@ -156,7 +156,8 @@
           <li><button type="button" [attr.aria-label]="'在地圖上標出' + exit.name + (exit.accessible ? '（無障礙）' : '')" [attr.aria-pressed]="activeEntrance() === exit" (click)="locateEntrance.emit(exit)">
             <span>{{ shortExitName(station(), exit.name) }}</span>
             @if (exit.history?.opened || exit.history?.reopened; as date) { <small>{{ date }} {{ exit.history?.opened ? '啟用' : '重開' }}</small> }
-            @else if (exit.accessible) { <small class="acc-tag">無障礙</small> }
+            @else { <small class="exit-location-note" title="沿革資料不完整，位置依現況資料">現況座標</small> }
+            @if (exit.accessible) { <small class="acc-tag">無障礙</small> }
           </button></li>
         }
       </ul>

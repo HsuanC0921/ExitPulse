@@ -246,21 +246,161 @@ async function verifyRankingFiltersAndShareState(context, baseUrl) {
     await page.close();
   }
 
-  const mobile = await context.newPage();
+  for (const width of [320, 390]) {
+    const mobile = await context.newPage();
+    try {
+      await mobile.setViewportSize({ width, height: 740 });
+      await mobile.goto(new URL(`/?${search}`, baseUrl).href);
+      const pairLabels = mobile.locator('app-pair-detail .plate span');
+      await pairLabels.first().waitFor({ timeout: 15000 });
+      assert.deepEqual(await pairLabels.allTextContents(), ['南港', '南港展覽館']);
+      const pairBounds = await pairLabels.evaluateAll(nodes => nodes.map(node => {
+        const { left, right } = node.getBoundingClientRect();
+        return { left, right };
+      }));
+      for (const { left, right } of pairBounds) assert(left >= 0 && right <= width);
+
+      await mobile.locator('.mobile-map-link').click();
+      const flowToggle = mobile.locator('.flowbar .flow-fold');
+      if (await flowToggle.getAttribute('aria-expanded') !== 'true') await flowToggle.click();
+      await mobile.locator('.flowbar .segmented button').nth(2).click();
+      const months = mobile.locator('.month-frame');
+      await months.first().waitFor({ timeout: 5000 });
+      await mobile.waitForTimeout(1200);
+      const before = await mobile.evaluate(() => {
+        const app = window.ng.getComponent(document.querySelector('app-root'));
+        const map = app.map;
+        const labels = map.queryRenderedFeatures({ layers: ['od-labels'] })
+          .map(feature => feature.properties.label ?? feature.properties.name);
+        return {
+          phase: app.timePhase(), paused: app.paused(), selected: app.selected()?.origin + '>' + app.selected()?.destination,
+          center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
+          width: map.getCanvas().clientWidth, labels,
+        };
+      });
+      for (const name of ['南港', '南港展覽館']) assert(before.labels.includes(name), `${width}px map should render ${name}`);
+      const targetIndex = before.phase === 'baseline' ? 1 : 0;
+      const targetPhase = targetIndex === 0 ? 'baseline' : 'current';
+      const targetPeriod = mobile.locator('.month-frame').nth(targetIndex);
+      await targetPeriod.click();
+      const after = await mobile.evaluate(() => {
+        const app = window.ng.getComponent(document.querySelector('app-root'));
+        const map = app.map;
+        return {
+          phase: app.timePhase(), paused: app.paused(), selected: app.selected()?.origin + '>' + app.selected()?.destination,
+          center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
+        };
+      });
+      assert.equal(after.phase, targetPhase);
+      assert.equal(after.paused, true);
+      assert.equal(after.selected, '南港>南港展覽館');
+      for (let i = 0; i < before.center.length; i++) assert(Math.abs(before.center[i] - after.center[i]) < 1e-8);
+      assert(Math.abs(before.zoom - after.zoom) < 1e-4);
+      assert.equal(after.bearing, before.bearing);
+      assert.equal(after.pitch, before.pitch);
+      await mobile.waitForFunction(index => document.querySelectorAll('.month-frame')[index]?.getAttribute('aria-pressed') === 'true', targetIndex);
+      assert.equal(await targetPeriod.getAttribute('aria-pressed'), 'true');
+    } finally {
+      await mobile.close();
+    }
+  }
+  console.log('PASS 13: 320px and 390px pair map labels and month switching preserve the camera');
+}
+
+async function verifyHistoricalEntrances(context, baseUrl) {
+  const query = new URLSearchParams({
+    b: '2025-02', c: '2026-09', w: '0', d: 'all', h: '0-24', t: 'all', m: '0', s: 'volume',
+    p: '中山>雙連',
+  });
+  const page = await context.newPage();
   try {
-    await mobile.setViewportSize({ width: 320, height: 740 });
-    await mobile.goto(new URL(`/?${search}`, baseUrl).href);
-    const labels = mobile.locator('app-pair-detail .plate span');
-    await labels.first().waitFor({ timeout: 15000 });
-    assert.deepEqual(await labels.allTextContents(), ['南港', '南港展覽館']);
-    const bounds = await labels.evaluateAll(nodes => nodes.map(node => {
-      const { left, right } = node.getBoundingClientRect();
-      return { left, right };
-    }));
-    for (const { left, right } of bounds) assert(left >= 0 && right <= 320);
-    console.log('PASS 13: 320px mobile pair labels remain in the viewport');
+    await page.goto(new URL(`/?${query}`, baseUrl).href);
+    await page.locator('app-pair-detail .plate span').first().waitFor({ timeout: 15000 });
+    await page.evaluate(() => window.ng.getComponent(document.querySelector('app-root')).selectMapStation('中山'));
+    await page.locator('section.station-preview .station-preview-head h2').waitFor({ timeout: 10000 });
+    await page.locator('section.station-preview .entrances li button').first().waitFor({ timeout: 10000 });
+
+    const periods = page.locator('section.station-preview .entrance-period button');
+    await periods.first().waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => document.querySelectorAll('.entrance-pin').length === 6);
+    assert.equal(await page.locator('.exit-location-note').count(), 5);
+    await periods.nth(0).click();
+    await page.locator('section.station-preview .station-info-body strong').filter({ hasText: '此期未開放' }).waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('.entrance-pin').length === 5);
+    assert.equal(await page.locator('.exit-location-note').count(), 5);
+    assert.equal(await periods.count(), 2, 'period controls remain available when that period has no dated active exit');
+    await periods.nth(1).click();
+    await page.waitForFunction(() => document.querySelectorAll('.entrance-pin').length === 6);
+    assert.equal(await page.locator('.exit-location-note').count(), 5);
+    console.log('PASS 14: Zhongshan historical exits change with period; undated current coordinates are labeled');
   } finally {
-    await mobile.close();
+    await page.close();
+  }
+}
+
+async function verifyRankingMapFilters(context, baseUrl) {
+  const query = new URLSearchParams({
+    b: '2022-09', c: '2026-09', w: '0', d: 'all', h: '0-24', t: 'all', m: '20', s: 'volume',
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL(`/?${query}`, baseUrl).href);
+    await page.locator('.ranking ol li button').first().waitFor({ timeout: 15000 });
+    const conditions = page.locator('.conditions .section-toggle');
+    if (!(await page.locator('.panel .fields label.field select').first().isVisible())) await conditions.click();
+
+    const verify = async (label, expected = {}) => {
+      await page.waitForFunction(() => {
+        const app = window.ng?.getComponent(document.querySelector('app-root'));
+        if (!app?.map?.getSource('od-streams')) return false;
+        const mapKeys = [...new Set(app.map.querySourceFeatures('od-streams').map(feature => feature.properties.key).filter(Boolean))].sort();
+        const expected = [...new Set(app.displayedStreams.map(stream => stream.key))].sort();
+        return expected.length > 0 && JSON.stringify(mapKeys) === JSON.stringify(expected);
+      }, null, { timeout: 10000 });
+      const state = await page.evaluate(() => {
+        const app = window.ng.getComponent(document.querySelector('app-root'));
+        const result = app.results()[0];
+        return {
+          results: app.results().map(row => `${row.origin}>${row.destination}`),
+          streams: app.displayedStreams.map(stream => stream.key),
+          first: `${result?.origin}>${result?.destination}`,
+          rankText: document.querySelector('.ranking ol li button')?.innerText ?? '',
+          mapKeys: [...new Set(app.map.querySourceFeatures('od-streams').map(feature => feature.properties.key).filter(Boolean))].sort(),
+          filters: {
+            baseline: app.baseline(), current: app.current(), dayType: app.dayType(), hours: app.hours(),
+            changeType: app.changeType(), minimum: app.minimum(), sort: app.sortKey(), query: app.query(), line: app.lineFilter(),
+          },
+        };
+      });
+      for (const [key, value] of Object.entries(expected)) assert.equal(state.filters[key], value, `${label}: selected ${key}`);
+      assert(state.first && state.rankText.includes(state.first.split('>')[0]) && state.rankText.includes(state.first.split('>')[1]), `${label}: rank list matches the first computed result`);
+      assert.deepEqual(state.mapKeys, [...new Set(state.streams)].sort(), `${label}: map source matches filtered ranking streams`);
+    };
+
+    const updateServerFilter = async (label, index, value, filter) => {
+      const response = responseFor(page, 'radar');
+      await page.locator('.panel .fields label.field select').nth(index).selectOption(value);
+      const res = await response;
+      assert.equal(res.status(), 200, `${label}: radar API response`);
+      await verify(label, { [filter]: filter === 'minimum' ? Number(value) : value });
+    };
+    await updateServerFilter('baseline month', 0, '2025-02', 'baseline');
+    await updateServerFilter('current month', 1, '2025-10', 'current');
+    await updateServerFilter('day type', 2, 'workday', 'dayType');
+    await updateServerFilter('hour range', 3, '16-19', 'hours');
+    await updateServerFilter('change type', 4, 'increase', 'changeType');
+    await updateServerFilter('daily minimum', 5, '50', 'minimum');
+
+    await page.locator('.sort-group select').selectOption('growth');
+    await verify('sort order', { sort: 'growth' });
+    await page.locator('.result-tools-toggle').click();
+    await page.getByRole('searchbox', { name: '搜尋站名' }).fill('南港');
+    await verify('station-name search', { query: '南港' });
+    await page.locator('.line-filter button[data-code="BL"]').click();
+    await verify('line filter', { line: 'BL' });
+    console.log('PASS 15: each ranking condition keeps the displayed ranking and map source in sync');
+  } finally {
+    await page.close();
   }
 }
 
@@ -270,4 +410,6 @@ export async function verifyLocalAcceptance(browser, context, page, baseUrl) {
   await verifyMapRecovery(context, baseUrl, new URL(page.url()).search);
   await verifyMovedCollection(browser, page, baseUrl);
   await verifyRankingFiltersAndShareState(context, baseUrl);
+  await verifyRankingMapFilters(context, baseUrl);
+  await verifyHistoricalEntrances(context, baseUrl);
 }

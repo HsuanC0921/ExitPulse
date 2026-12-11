@@ -11,9 +11,20 @@ import psycopg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import json
 import os
+import shutil
+import subprocess
 import notify
 import setup
 import update_auxiliary
+
+
+def bash_executable():
+    git = shutil.which('git')
+    if git:
+        candidate = Path(git).resolve().parent.parent / 'bin' / 'bash.exe'
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which('bash')
 
 
 class SetupBootstrapTests(unittest.TestCase):
@@ -134,6 +145,98 @@ class AuxiliaryYearsTests(unittest.TestCase):
             self.assertEqual(existing.read_bytes(), before)
             alert.assert_called_once_with('ExitPulse 輔助資料更新失敗', '未更新：行政區人口')
 
+    def test_failed_metro_map_update_alerts(self):
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            with patch.object(update_auxiliary, 'ROOT', root), \
+                    patch.object(sys, 'argv', ['update_auxiliary.py', '--year', '2026', '--skip-population', '--skip-station-info', '--with-metro-map']), \
+                    patch.dict(os.environ, {'EXITPULSE_UPDATE_METRO_MAP': '0'}), \
+                    patch.object(update_auxiliary, 'update_holiday', return_value=False), \
+                    patch.object(update_auxiliary, 'update_metro_map', side_effect=RuntimeError('overpass 502')), \
+                    patch.object(update_auxiliary, 'send_alert') as alert:
+                update_auxiliary.main()
+            alert.assert_called_once_with('ExitPulse 輔助資料更新失敗', '未更新：捷運路網圖資')
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js is required for the metro-fetch integration test')
+    def test_failed_metro_map_fetch_keeps_existing_geojson(self):
+        repo = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            script = root / 'tools' / 'fetch-metro-osm.mjs'
+            script.parent.mkdir(parents=True)
+            script.write_text((repo / 'tools' / 'fetch-metro-osm.mjs').read_text(encoding='utf-8'), encoding='utf-8')
+            cache = root / 'apps' / 'web' / 'public' / 'metro'
+            cache.mkdir(parents=True)
+            originals = {
+                'lines.geojson': b'{"type":"FeatureCollection","features":["existing-lines"]}',
+                'stations.geojson': b'{"type":"FeatureCollection","features":["existing-stations"]}',
+            }
+            for name, payload in originals.items():
+                (cache / name).write_bytes(payload)
+            preload = root / 'fail-fetch.mjs'
+            preload.write_text("globalThis.fetch = async () => new Response('upstream failure', { status: 502 });\n", encoding='utf-8')
+
+            result = subprocess.run(
+                [shutil.which('node'), '--import', preload.as_uri(), 'tools/fetch-metro-osm.mjs'],
+                cwd=root, capture_output=True, text=True, timeout=15, check=False,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('overpass 502', result.stderr)
+            for name, payload in originals.items():
+                self.assertEqual((cache / name).read_bytes(), payload)
+
+    def test_station_info_import_failure_propagates_to_scheduler(self):
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            with patch.object(update_auxiliary, 'ROOT', root), \
+                    patch.object(sys, 'argv', ['update_auxiliary.py', '--year', '2026', '--skip-population']), \
+                    patch.dict(os.environ, {'EXITPULSE_UPDATE_METRO_MAP': '0'}), \
+                    patch.object(update_auxiliary, 'update_holiday', return_value=False), \
+                    patch.object(update_auxiliary.subprocess, 'run', side_effect=subprocess.CalledProcessError(7, ['station_info.py', '--import'])):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    update_auxiliary.main()
+
+    @unittest.skipUnless(bash_executable(), 'Bash is required for the scheduler alert integration test')
+    def test_update_all_notifies_when_aux_command_fails(self):
+        repo = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            deploy = root / 'deploy'
+            tools = root / 'tools'
+            fake_bin = root / 'bin'
+            deploy.mkdir()
+            tools.mkdir()
+            fake_bin.mkdir()
+            script = deploy / 'update-all.sh'
+            script.write_text((repo / 'deploy' / 'update-all.sh').read_text(encoding='utf-8'), encoding='utf-8')
+            (tools / 'notify.py').write_text((repo / 'tools' / 'notify.py').read_text(encoding='utf-8'), encoding='utf-8')
+            capture = root / 'commands.txt'
+            fake_python = fake_bin / 'python3'
+            fake_python.write_text(
+                '#!/usr/bin/env bash\n'
+                'printf "%s\\n" "$*" >> "$EXITPULSE_TEST_CAPTURE"\n'
+                'case "$*" in *tools/update_auxiliary.py*) exit 17;; esac\n'
+                'exit 0\n',
+                encoding='utf-8',
+            )
+            fake_python.chmod(0o755)
+            environment = os.environ | {
+                'PATH': str(fake_bin) + os.pathsep + os.environ.get('PATH', ''),
+                'EXITPULSE_TEST_CAPTURE': str(capture),
+            }
+
+            result = subprocess.run(
+                [bash_executable(), str(script), 'aux'], cwd=root, env=environment,
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(capture.exists(), f'alert command was not captured: {result.stdout}\n{result.stderr}')
+            commands = capture.read_text(encoding='utf-8')
+            self.assertIn('-u tools/update_auxiliary.py', commands)
+            self.assertIn('tools/notify.py --title ExitPulse 自動任務失敗（aux）', commands)
+
 
 class NotifyTests(unittest.TestCase):
     def test_send_alert_skips_cleanly_when_unconfigured(self):
@@ -170,6 +273,35 @@ class NotifyTests(unittest.TestCase):
 
         self.assertEqual(captured['url'], 'https://example.invalid/hook')
         self.assertIn('exit 1', captured['body']['content'])
+
+    def test_send_alert_posts_json_to_configured_telegram_chat(self):
+        captured = {}
+
+        class FakeResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return b'ok'
+
+        def fake_urlopen(req, timeout=0):
+            captured['url'] = req.full_url
+            captured['body'] = json.loads(req.data.decode('utf-8'))
+            return FakeResp()
+
+        with patch.dict(os.environ, {
+            'EXITPULSE_TELEGRAM_BOT_TOKEN': 'test-token',
+            'EXITPULSE_TELEGRAM_CHAT_ID': 'test-chat',
+        }, clear=True):
+            with patch('urllib.request.urlopen', side_effect=fake_urlopen):
+                self.assertTrue(notify.send_alert('任務失敗', 'station info import failed'))
+
+        self.assertEqual(captured['url'], 'https://api.telegram.org/bottest-token/sendMessage')
+        self.assertEqual(captured['body']['chat_id'], 'test-chat')
+        self.assertIn('station info import failed', captured['body']['text'])
 
 
 if __name__ == '__main__':

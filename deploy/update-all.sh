@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -110,7 +110,7 @@ run_py() {
       -e "EXITPULSE_API_URL=${EXITPULSE_API_URL:-http://api:5011}" \
       api python -u "$@"
   elif [ -n "$PY_BIN" ]; then
-    exec "$PY_BIN" -u "$@"
+    "$PY_BIN" -u "$@"
   else
     echo "找不到可用的 Docker db 容器或 Python 執行環境。" >&2
     exit 1
