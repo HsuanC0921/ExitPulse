@@ -2,6 +2,7 @@
 import asyncio
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,6 +19,7 @@ import main  # noqa: E402
 import places  # noqa: E402
 import rollback_month  # noqa: E402
 import update_monthly  # noqa: E402
+from build_ref import calendar  # noqa: E402
 
 
 class ApiBoundaries(unittest.TestCase):
@@ -140,6 +142,11 @@ class FakeDb:
 
 
 class UpdateGuards(unittest.TestCase):
+    def test_reference_calendar_accepts_old_and_new_date_formats(self):
+        days = calendar()
+        self.assertEqual(days['2025-02-08'][:2], (True, False))
+        self.assertEqual(days['2027-01-01'][:2], (False, True))
+
     def test_missing_holiday_calendar_blocks(self):
         with self.assertRaisesRegex(RuntimeError, '2099'):
             update_monthly.check_holiday_file('2099')
@@ -160,13 +167,18 @@ class UpdateGuards(unittest.TestCase):
             self.volume(current, usual)
         self.volume(0, {'2026-08': 2_000_000})  # 只有一個前期月份時不判斷
 
-    def run_update(self, build_ref_output):
-        db, notices = FakeDb(), []
+    def run_update(self, build_ref_output, *, failed_step=None):
+        db, notices, events = FakeDb(), [], []
 
         def step(title, args, capture=False):
+            events.append(args[0])
+            if args[0] == failed_step:
+                raise RuntimeError('test update failure')
             out = build_ref_output if args[0] == 'tools/build_ref.py' else ''
             return subprocess.CompletedProcess(args, 0, stdout=out, stderr='')
-        with patch.object(sys, 'argv', ['update_monthly.py']), \
+        with TemporaryDirectory() as cache, \
+                patch.object(update_monthly.import_od, 'CACHE', Path(cache)), \
+                patch.object(sys, 'argv', ['update_monthly.py']), \
                 patch.object(update_monthly.od_postgres, 'database', return_value=db), \
                 patch.object(update_monthly.od_postgres, 'months', return_value=['2026-08']), \
                 patch.object(update_monthly.import_od, 'fetch_index', return_value=[{'month': '2026-09'}]), \
@@ -174,27 +186,46 @@ class UpdateGuards(unittest.TestCase):
                 patch.object(update_monthly, 'check_volume_sanity'), \
                 patch.object(update_monthly, 'backup_catalog_and_ref'), \
                 patch.object(update_monthly, 'regenerate_default_json'), \
-                patch.object(update_monthly.od_postgres, 'publish_month') as publish, \
+                patch.object(update_monthly.od_postgres, 'publish_month', side_effect=lambda *_: events.append('publish')) as publish, \
+                patch.object(update_monthly.rollback_month, 'rollback') as rollback, \
                 patch.object(update_monthly, 'notify', side_effect=lambda m, is_error=False: notices.append((m, is_error))):
             try:
                 update_monthly.main()
                 code = 0
             except SystemExit as exit_:
                 code = exit_.code
-        return code, publish, notices
+        return code, publish, notices, events, rollback
 
     def test_station_without_coordinates_blocks_publishing(self):
-        code, publish, notices = self.run_update('no coordinates for: 新站\n')
+        code, publish, notices, _, _ = self.run_update('no coordinates for: 新站\n')
         self.assertEqual(code, 1)
         publish.assert_not_called()
         self.assertTrue(notices[-1][1])
         self.assertIn('座標', notices[-1][0])
 
     def test_clean_update_publishes(self):
-        code, publish, notices = self.run_update('stations: 131\n')
+        code, publish, notices, events, rollback = self.run_update('stations: 131\n')
         self.assertEqual(code, 0)
         publish.assert_called_once()
+        self.assertLess(events.index('tools/verify_od.py'), events.index('publish'))
+        self.assertLess(events.index('publish'), events.index('tools/smoke.py'))
+        rollback.assert_not_called()
         self.assertFalse(notices[-1][1])
+
+    def test_failed_reconciliation_never_publishes_the_month(self):
+        code, publish, notices, events, rollback = self.run_update('', failed_step='tools/verify_od.py')
+        self.assertEqual(code, 1)
+        publish.assert_not_called()
+        rollback.assert_not_called()
+        self.assertNotIn('tools/smoke.py', events)
+        self.assertTrue(notices[-1][1])
+
+    def test_failed_smoke_withdraws_the_published_month(self):
+        code, publish, notices, _, rollback = self.run_update('', failed_step='tools/smoke.py')
+        self.assertEqual(code, 1)
+        publish.assert_called_once()
+        rollback.assert_called_once_with('2026-09', drop_schema=False)
+        self.assertTrue(notices[-1][1])
 
 
 class Rollback(unittest.TestCase):

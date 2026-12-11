@@ -326,7 +326,7 @@ async function scanPage(page, ctxLabel, vw) {
   const md = [];
   md.push('# ExitPulse UI 一致性與無障礙盤點報告（非 AI 程式化掃描）\n');
   md.push(`產生時間：${report.generatedAt}\n`);
-  md.push(`掃描矩陣：pairs / station / network（手機含 map / analysis / conditions 分頁）× 1440 / 768 / 390 / 320 × light / dark\n`);
+  md.push('掃描包含 `pairs`、`station`、`network` 三種檢視。手機另檢查 `map`、`analysis`、`conditions` 分頁。視窗寬度為 1440px、768px、390px 和 320px，皆測淺色與深色。\n');
 
   md.push('## 1. Token 階梯外離群值 Top 20\n');
   md.push('| # | 類別 | 值 | 出現次數 | 範例選擇器 |');

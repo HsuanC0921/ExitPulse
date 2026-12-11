@@ -142,7 +142,6 @@ app-explore .table-wrap { max-height: none; overflow: visible; margin-top: 4px; 
 .data-table tbody tr { cursor: pointer; transition: background-color .14s; }
 .data-table tbody tr:hover { background: var(--panel-2); }
 .data-table tbody tr.selected { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.wide-sheet .data-table .station { display: flex; align-items: center; gap: var(--sp-2); }
 
 /* 中文排版：標題、站名、結論句只在詞間或標點斷行，真的放不下才逐字；數字和單位不拆開 */
 body { line-break: strict; }

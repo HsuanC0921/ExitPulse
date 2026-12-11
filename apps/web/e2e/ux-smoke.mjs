@@ -4,10 +4,11 @@ import https from 'node:https';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyLocalAcceptance } from './local-acceptance.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist/web/browser');
-const API_ORIGIN = process.env.EXITPULSE_API_ORIGIN || 'https://exitpulse.150-230-109-154.sslip.io';
+const API_ORIGIN = new URL(process.env.EXITPULSE_API_ORIGIN || 'http://127.0.0.1:5011');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -39,12 +40,13 @@ function startStaticWithProxy() {
   if (!fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
     throw new Error(`找不到編譯輸出 ${DIST_DIR}，請先執行 npm run build。`);
   }
-  const proxyAgent = new https.Agent({ keepAlive: false });
+  const transport = API_ORIGIN.protocol === 'https:' ? https : http;
+  const proxyAgent = new transport.Agent({ keepAlive: false });
   return new Promise(resolve => {
     const server = http.createServer((req, res) => {
       const urlPath = (req.url || '/').split('?')[0];
       if (urlPath.startsWith('/api/')) {
-        const proxyReq = https.request(API_ORIGIN + req.url, {
+        const proxyReq = transport.request(new URL(req.url, API_ORIGIN), {
           agent: proxyAgent,
           method: req.method,
           headers: { accept: req.headers.accept || '*/*' },
@@ -96,7 +98,7 @@ function assert(cond, msg) {
   }
 
   const browser = await chromium.launch(launchOpts);
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
   const page = await context.newPage();
 
   const consoleErrors = [];
@@ -268,6 +270,26 @@ function assert(cond, msg) {
     await directSubmit.click();
     await page.locator('app-pair-detail .detail').waitFor({ state: 'visible', timeout: 10000 });
 
+    const pairDetail = page.locator('app-pair-detail');
+    const pairNames = await pairDetail.locator('.plate span').allTextContents();
+    const periods = await pairDetail.locator('.numbers div > span').allTextContents();
+    await pairDetail.locator('details.evidence > summary').click();
+    await pairDetail.locator('details.basis > summary').click();
+    const basis = await pairDetail.locator('details.basis > dl').innerText();
+    for (const label of ['原始人次', '有效天數', '出發總人次']) {
+      assert(basis.includes(label), `Pair evidence should show ${label}`);
+    }
+
+    const [png] = await Promise.all([
+      page.waitForEvent('download'),
+      pairDetail.getByRole('button', { name: '存成圖片' }).click(),
+    ]);
+    const image = await fs.promises.readFile(await png.path());
+    assert(image.subarray(0, 8).toString('hex') === '89504e470d0a1a0a', 'Pair card should be a real PNG');
+    for (const value of [...pairNames, ...periods]) {
+      assert(png.suggestedFilename().includes(value.trim()), `Pair card should identify ${value}`);
+    }
+
     await page.locator('button.tower-switch').click();
     const lowAngleBtn = page.locator('button.map-angle');
     await lowAngleBtn.waitFor({ state: 'visible', timeout: 5000 });
@@ -289,9 +311,89 @@ function assert(cond, msg) {
     await page.locator('app-about button.close').click();
     console.log('PASS 5: Pairs auto-update, manual swap, 3D lowAngle exit & About v1.5.2');
 
+    // OpenSpec map-workspace: the legend switch must not remove month controls.
+    await page.locator('.ranking ol li button').first().click();
+    const flowbar = page.locator('.flowbar');
+    if (await flowbar.locator('.flow-fold').getAttribute('aria-expanded') === 'false') {
+      await flowbar.locator('.flow-fold').click();
+    }
+    await flowbar.getByRole('button', { name: '去程／回程' }).click();
+    await page.waitForFunction(() => {
+      const labels = Array.from(document.querySelectorAll('.flowbar .legend li'), item =>
+        Array.from(item.childNodes).filter(node => node.nodeType === Node.TEXT_NODE)
+          .map(node => node.textContent.trim()).join('').split(' → '));
+      if (labels.length !== 2 || labels.some(parts => parts.length !== 2)) return false;
+      const [[from, to], [reverseFrom, reverseTo]] = labels;
+      return from !== to && from === reverseTo && to === reverseFrom;
+    }, null, { timeout: 5000 });
+    await flowbar.getByRole('button', { name: '月份輪播' }).click();
+    await page.locator('.layer-menu > summary').click();
+    const legendGroup = page.locator('.layer-menu .layer-legend');
+    if (await legendGroup.getAttribute('open') === null) await legendGroup.locator('summary').click();
+    const humanLegend = legendGroup.getByRole('switch', { name: '人流圖例' });
+    if (await humanLegend.isChecked()) await humanLegend.uncheck();
+    await page.locator('.layer-menu > summary').click();
+    const monthButtons = flowbar.locator('button.month-frame');
+    assert(await monthButtons.count() === 2, 'Both month controls survive hiding the legend');
+    for (const index of [0, 1]) {
+      const month = monthButtons.nth(index);
+      await month.focus();
+      await month.press('Enter');
+      await page.waitForFunction(index =>
+        document.querySelectorAll('.flowbar button.month-frame')[index]?.getAttribute('aria-pressed') === 'true',
+        index, { timeout: 5000 });
+      await flowbar.locator('button.pause[aria-label="播放流動動畫"]').waitFor({ state: 'attached', timeout: 5000 });
+      assert((await month.locator('b').innerText()).trim().length > 0, 'The month should show daily ridership');
+    }
+
+    const resultTools = page.locator('.result-tools-toggle');
+    if (await resultTools.getAttribute('aria-expanded') === 'false') await resultTools.click();
+    const [csv] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('.ranking').getByRole('button', { name: /^匯出這/ }).click(),
+    ]);
+    const exported = await fs.promises.readFile(await csv.path(), 'utf8');
+    const [metadata, table] = exported.split('\r\n\r\n');
+    for (const label of ['基準期間', '比較期間', '日型', '進站時段', '有效天數', '統計說明']) {
+      assert(metadata.includes(label), `CSV metadata should contain ${label}`);
+    }
+    const [header, ...dataRows] = table.trimEnd().split('\r\n');
+    assert(header.startsWith('起站,迄站,基準每日人次,比較每日人次'), 'CSV should have daily ridership columns');
+    assert(dataRows.length > 0 && dataRows.every(row => /^-?\d+(?:\.\d+)?$/.test(row.split(',')[2])),
+      'Daily ridership cells should contain bare numbers');
+    console.log('PASS 6: Pair evidence, PNG and CSV downloads, direction and month controls');
+
+    const mobileContext = await browser.newContext({
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    });
+    try {
+      const mobile = await mobileContext.newPage();
+      const shared = new URL(page.url());
+      assert(shared.searchParams.has('p'), 'The selected pair should be present in the shared URL');
+      await mobile.goto(shared.href, { waitUntil: 'domcontentloaded' });
+      const restoredPair = mobile.locator('main[data-mobile-page="detail"] app-pair-detail');
+      await restoredPair.locator('.plate span').first().waitFor({ timeout: 12000 });
+      const restoredNames = (await restoredPair.locator('.plate span').allTextContents()).map(name => name.trim());
+      assert(restoredNames.join('>') === shared.searchParams.get('p'), 'The shared URL should restore the selected pair');
+      await mobile.locator('button.mobile-map-link').click();
+      await mobile.locator('main[data-mobile-page="map"] canvas.maplibregl-canvas').waitFor({ timeout: 12000 });
+      const mobileFlowbar = mobile.locator('.flowbar');
+      if (await mobileFlowbar.locator('.flow-fold').getAttribute('aria-expanded') === 'false') {
+        await mobileFlowbar.locator('.flow-fold').click();
+      }
+      await mobileFlowbar.getByRole('button', { name: '月份輪播' }).click();
+      await mobileFlowbar.locator('button.month-frame').first().waitFor();
+      assert(await mobileFlowbar.locator('button.pause').count() === 0, 'Reduced motion should omit animation control');
+      assert(await mobileFlowbar.locator('button.month-frame b').count() === 2, 'Reduced motion should preserve both daily readings');
+      console.log('PASS 7: Mobile analysis returns to map with reduced-motion data and controls');
+    } finally {
+      await mobileContext.close();
+    }
+
     assert(consoleErrors.length === 0, `Console errors: ${JSON.stringify(consoleErrors)}`);
     assert(pageErrors.length === 0, `Page errors: ${JSON.stringify(pageErrors)}`);
-    console.log('ALL_E2E_SMOKE_PASSED (0 console/page errors)');
+    await verifyLocalAcceptance(browser, context, page, baseUrl);
+    console.log('ALL_E2E_SMOKE_PASSED (0 console/page errors on the standard desktop page)');
   } finally {
     await browser.close();
     local?.proxyAgent.destroy();

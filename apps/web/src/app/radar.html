@@ -555,12 +555,12 @@
       <ng-container *ngTemplateOutlet="flowPause" />
       @if (showLegend()) { <app-hint class="flow-help" label="人流圖例" [entries]="flowHint()" /> }
       <button type="button" class="overlay-fold flow-fold" [attr.aria-expanded]="!flowFolded()" [attr.aria-label]="flowFolded() ? '人流，展開流動模式' : '收合流動模式'" (click)="toggleFlowFold()">@if (flowFolded()) { <span>人流</span> }<svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="flowFolded() ? 'M6 9l6 6 6-6' : 'M18 15l-6-6-6 6'"/></svg></button>
-      @if (showLegend() && streams().length) { <ul class="legend">
+      @if (mode() === 'time' || showLegend()) { <ul class="legend">
         @for (s of streams(); track s.label; let i = $index) {
           <li>
             @if (mode() === 'time') {
               <button type="button" class="month-frame" [attr.aria-pressed]="(timePhase() === 'baseline') === (i === 0)" (click)="showMonth(i)">
-                <i [style.--c]="s.color"></i>{{ s.label }}<b>{{ dailyTrips(s.daily) }}</b>
+                @if (showLegend()) { <i [style.--c]="s.color"></i> }{{ s.label }}<b>{{ dailyTrips(s.daily) }}</b>
               </button>
             } @else {
               <i [style.--c]="s.color" [class.dashed]="s.dashed"></i>{{ s.label }}<b>{{ dailyTrips(s.daily) }}</b>

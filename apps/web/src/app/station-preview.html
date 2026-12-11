@@ -145,9 +145,7 @@
     @if (activeEntrance(); as exit) {
       @if (entranceEvents(exit).length) {
         <p class="station-address"><strong>{{ shortExitName(station(), exit.name) }}</strong>
-          @for (event of entranceEvents(exit); track event.date) {
-            <a class="ext-link" [href]="event.source" target="_blank" rel="noopener">{{ event.date }} {{ event.label }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
-          }
+          <ng-container *ngTemplateOutlet="entranceEventLinks; context: { $implicit: entranceEvents(exit) }" />
         </p>
       }
     }
@@ -168,9 +166,7 @@
     @for (exit of info.entrances; track $index) {
       @if (exit.history && !entrancesAtPeriod().includes(exit)) {
         <p class="station-address"><strong>{{ shortExitName(station(), exit.name) }} · 此期未開放</strong>
-          @for (event of entranceEvents(exit); track event.date) {
-            <a class="ext-link" [href]="event.source" target="_blank" rel="noopener">{{ event.date }} {{ event.label }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
-          }
+          <ng-container *ngTemplateOutlet="entranceEventLinks; context: { $implicit: entranceEvents(exit) }" />
         </p>
       }
     }
@@ -200,6 +196,11 @@
   </details>
 } @else if (infoStatus() === 'loading') { <p class="preview-status" role="status">載入車站資料…</p> }
 @else if (infoStatus() === 'failed') { <p class="preview-status" role="status">暫時讀不到車站資料</p> }
+<ng-template #entranceEventLinks let-events>
+  @for (event of events; track event.date) {
+    <a class="ext-link" [href]="event.source" target="_blank" rel="noopener">{{ event.date }} {{ event.label }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+  }
+</ng-template>
 @if (hasData()) {
   <div class="station-preview-actions">
     @if (showRankLink()) { <button type="button" class="preview-rank-link" (click)="rankLink.emit()">看排行</button> }

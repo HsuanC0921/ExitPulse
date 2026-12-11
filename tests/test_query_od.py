@@ -163,6 +163,8 @@ class MatrixTests(unittest.TestCase):
               patch('query_od.table_exists', return_value=True)):
             result = relation_hours_query(args)
         self.assertTrue(any('FROM trip_groups tg' in sql for sql, _ in executed))
+        self.assertTrue(all(args.origin not in sql and args.date not in sql for sql, _ in executed))
+        self.assertTrue(any(args.date in params for sql, params in executed))
         self.assertEqual(result['byHour'][7], {'hour': 7, 'forward': 120, 'reverse': 45, 'recorded': True})
 
 

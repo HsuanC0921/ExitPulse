@@ -2,7 +2,7 @@
 
 產生時間：2026-11-18T19:31:30.353Z
 
-掃描矩陣：pairs / station / network（手機含 map / analysis / conditions 分頁）× 1440 / 768 / 390 / 320 × light / dark
+掃描包含 `pairs`、`station`、`network` 三種檢視。手機另檢查 `map`、`analysis`、`conditions` 分頁。視窗寬度為 1440px、768px、390px 和 320px，皆測淺色與深色。
 
 ## 1. Token 階梯外離群值 Top 20
 

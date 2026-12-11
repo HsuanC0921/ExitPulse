@@ -14,7 +14,6 @@ export class MonthCalendar {
   readonly chart = input.required<CalendarChart>();
   readonly month = input.required<string>();
   readonly firstDate = input.required<string>();
-  readonly wideView = input(false);
   readonly selected = input<string | null>(null);
   readonly pick = output<string>();
   readonly dayName = dayName;

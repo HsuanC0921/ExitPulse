@@ -9,10 +9,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
+from notify import send_alert
 
-import od_postgres
+ROOT = Path(__file__).resolve().parents[1]
 
 # 臺北市政府資料大平臺 / 政府資料開放平臺（中華民國政府行政機關辦公日曆表 CSV/JSON 鏡像可透過環境變數覆寫）
 HOLIDAY_URL_TEMPLATE = 'https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/{year}.json'
@@ -25,6 +24,13 @@ def target_holiday_years(year: int | None = None) -> list[int]:
     return [now, now + 1]
 
 
+def replace_json(target: Path, payload) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix('.json.tmp')
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
+    tmp.replace(target)
+
+
 def update_holiday(year: int) -> bool:
     target = ROOT / 'tools' / 'holidays' / f'{year}.json'
     if target.exists():
@@ -34,8 +40,7 @@ def update_holiday(year: int) -> bool:
         with urllib.request.urlopen(url, timeout=30) as resp:
             raw = json.loads(resp.read().decode('utf-8-sig'))
     except Exception as error:
-        print(f'提示：暫時無法取得 {year} 年假日曆（{error}）。')
-        return False
+        raise RuntimeError(f'暫時無法取得 {year} 年假日曆。') from error
 
     if not isinstance(raw, list) or len(raw) < 365:
         raise RuntimeError(f'{year} 年假日曆筆數不足 365 天（實際 {len(raw) if isinstance(raw, list) else 0}），拒絕寫入。')
@@ -52,26 +57,9 @@ def update_holiday(year: int) -> bool:
             'isHoliday': bool(row.get('isHoliday')),
             'description': str(row.get('description') or ''),
         })
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix('.json.tmp')
-    tmp.write_text(json.dumps(converted, ensure_ascii=False, indent=2), encoding='utf-8')
-    tmp.replace(target)
+    replace_json(target, converted)
     print(f'已寫入 {year} 年假日曆（{len(converted)} 天）：{target}')
     return True
-
-
-def update_station_info():
-    """執行 station_info.py --import，但先檢查原有資料量，避免外部來源空表洗白資料。"""
-    with od_postgres.database() as db:
-        before = db.execute('SELECT COUNT(*) FROM exitpulse_reference.station_info').fetchone()[0] if od_postgres.table_exists(db, 'exitpulse_reference.station_info') else 0
-    res = subprocess.run([sys.executable, '-u', 'tools/station_info.py', '--import'], cwd=ROOT, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f'station_info 匯入失敗（結束碼 {res.returncode}）')
-    with od_postgres.database() as db:
-        after = db.execute('SELECT COUNT(*) FROM exitpulse_reference.station_info').fetchone()[0]
-    if before > 0 and after < int(before * 0.85):
-        raise RuntimeError(f'station_info 匯入後筆數異常下降（{before} -> {after}），請立即人工檢查！')
-    print(f'車站資訊更新完成（{before} -> {after} 站）。')
 
 
 def update_district_population():
@@ -116,8 +104,7 @@ def update_district_population():
         except Exception:
             continue
     if not cur_data:
-        print('提示：暫時無法取得內政部行政區人口統計。')
-        return
+        raise RuntimeError('暫時無法取得內政部行政區人口統計。')
     prev_ym = f'{int(cur_ym[:3]) - 1:03d}{cur_ym[3:]}'
     prev_data = {}
     try:
@@ -129,11 +116,7 @@ def update_district_population():
         prev = prev_data.get(dist)
         yoy = round((pop / prev - 1) * 100, 1) if prev else None
         out[dist] = {'period': cur_ym, 'population': pop, 'yoyPct': yoy}
-    dest = ROOT / 'data' / 'district-pop.json'
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix('.json.tmp')
-    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding='utf-8')
-    tmp.replace(dest)
+    replace_json(ROOT / 'data' / 'district-pop.json', out)
     print(f'已更新 {len(out)} 個行政區人口資料（期別 {cur_ym}）。')
 
 
@@ -159,7 +142,15 @@ def main():
     parser.add_argument('--metro-sync-dir', default=os.environ.get('EXITPULSE_METRO_SYNC_DIR', '').strip(), help='將更新後的 GeoJSON 同步到靜態發布目錄')
     args = parser.parse_args()
 
-    changed = any(update_holiday(y) for y in target_holiday_years(args.year))
+    failures = []
+    changed = False
+    for year in target_holiday_years(args.year):
+        try:
+            if update_holiday(year):
+                changed = True
+        except (RuntimeError, OSError) as error:
+            print(f'警告：{error}')
+            failures.append(f'{year} 年假日曆')
     if changed:
         subprocess.run([sys.executable, '-u', 'tools/build_ref.py'], cwd=ROOT, check=True)
     if not args.skip_population:
@@ -167,13 +158,17 @@ def main():
             update_district_population()
         except Exception as error:
             print(f'警告：行政區人口更新失敗（{error}），沿用既有快取。')
+            failures.append('行政區人口')
     if not args.skip_station_info:
-        update_station_info()
+        subprocess.run([sys.executable, '-u', 'tools/station_info.py', '--import'], cwd=ROOT, check=True)
     if args.with_metro_map or os.environ.get('EXITPULSE_UPDATE_METRO_MAP', '').strip() == '1':
         try:
             update_metro_map(args.metro_sync_dir or None)
         except Exception as error:
             print(f'警告：捷運路網圖資更新失敗（{error}），沿用既有 GeoJSON。')
+            failures.append('捷運路網圖資')
+    if failures:
+        send_alert('ExitPulse 輔助資料更新失敗', '未更新：' + '、'.join(failures))
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amount, baselineIndex2017, change, classifyStationPersonality, computeStationMetrics, diff, exploreErrorMessage, growth, hourlySvgPoints, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine, maskUncoveredExits, matchingEvents, NETWORK_EVENTS, distanceBands, distanceKm, stationRole, unusualDays, type Relation } from './explore-model.ts';
+import { amount, baselineIndex2017, change, classifyStationPersonality, computeStationMetrics, diff, exploreErrorMessage, growth, hourlySvgPoints, networkNetInflow, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine, maskUncoveredExits, matchingEvents, NETWORK_EVENTS, distanceBands, distanceKm, stationRole, unusualDays, type Relation } from './explore-model.ts';
 
 const rel = (station: string, daily: number | null, compareDaily: number | null, share = 0): Relation => ({ station, daily, share, compareDaily, compareShare: 0 });
 
@@ -64,14 +64,21 @@ test('sortNetwork keeps zero entries ahead of unrecorded null stations', () => {
   assert.deepEqual(sortNetwork(rows, 'entries').map(r => r.station), ['一般站', '零運量站', '未通車站']);
 });
 
-test('table sorters compute net flow and always place nulls last', () => {
+test('table sorters rank net inflow and always place missing values last', () => {
   const rows = [
     { station: '缺站', entries: null, exits: null },
     { station: '進多', entries: 500, exits: 200 },
     { station: '出多', entries: 100, exits: 350 },
+    { station: '平衡', entries: 50, exits: 50, exitCovered: true },
+    { station: '涵蓋不足', entries: 1000, exits: 0, exitCovered: false },
   ];
-  assert.deepEqual(sortNetworkTable(rows, 'net', 'desc').map(r => r.station), ['進多', '出多', '缺站']);
-  assert.deepEqual(sortNetworkTable(rows, 'net', 'asc').map(r => r.station), ['出多', '進多', '缺站']);
+  assert.deepEqual(rows.map(networkNetInflow), [null, -300, 250, 0, null]);
+  const descending = sortNetworkTable(rows, 'net', 'desc').map(r => r.station);
+  const ascending = sortNetworkTable(rows, 'net', 'asc').map(r => r.station);
+  assert.deepEqual(descending.slice(0, 3), ['出多', '平衡', '進多']);
+  assert.deepEqual(ascending.slice(0, 3), ['進多', '平衡', '出多']);
+  assert.deepEqual(new Set(descending.slice(3)), new Set(['缺站', '涵蓋不足']));
+  assert.deepEqual(new Set(ascending.slice(3)), new Set(['缺站', '涵蓋不足']));
   const rels = [
     { station: '無站', daily: null, share: null },
     { station: '少站', daily: 20, share: 5 },

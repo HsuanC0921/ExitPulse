@@ -180,9 +180,13 @@ def publish_month(db, month):
     db.execute(f'INSERT INTO {CATALOG} VALUES (%s) ON CONFLICT DO NOTHING', (month,))
 
 
-def write_schema(db, schema):
-    # Serialize re-imports of the same schema. DDL and COPY roll back together.
+def lock_schema(db, schema):
+    # Serialize re-imports of the same schema, including pre-publish checks.
     db.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (schema,))
+
+
+def write_schema(db, schema):
+    lock_schema(db, schema)
     ident = sql.Identifier(schema)
     db.execute(sql.SQL('DROP SCHEMA IF EXISTS {} CASCADE').format(ident))
     db.execute(sql.SQL('CREATE SCHEMA {}').format(ident))

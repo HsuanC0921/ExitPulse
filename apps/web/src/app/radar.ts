@@ -47,6 +47,8 @@ type MapPanel = 'station' | 'route' | 'rank' | 'tower' | 'legend';
 type Stream = { key: string; label: string; daily: number; color: string; dashed: boolean; emphasis?: number; path: [number, number][] };
 type Place = { name: string; area: string; address?: string; category?: string; lng: number; lat: number };
 
+const OD_STATION_LABEL_SIZE = 15;
+
 @Component({
   selector: 'app-root', imports: [DecimalPipe, NgTemplateOutlet, Explore, MobileShell, TimePlayer, Hint, Brand, FirstQuery, StationPreview, About, PairDetail],
   encapsulation: ViewEncapsulation.None, templateUrl: './radar.html', styleUrls: ['./map-tools.css', './mobile-map.css', './radar.css', './radar-responsive.css', './hour-chart.css', './interface-motion.css'],
@@ -1394,7 +1396,7 @@ export class Radar implements OnDestroy {
     map.addLayer({ id: 'od-labels', type: 'symbol', source: 'od-stops',
       filter: ['==', ['coalesce', ['get', 'count'], ''], ''],
       layout: { 'text-field': ['coalesce', ['get', 'label'], ['get', 'name']], 'text-font': ['Noto Sans Bold'],
-        'text-size': 15, 'text-variable-anchor': ['top'], 'text-radial-offset': zoomScaled(['coalesce', ['get', 'radius'], 7], 8, 13) }, paint: labelPaint });
+        'text-size': OD_STATION_LABEL_SIZE, 'text-variable-anchor': ['top'], 'text-radial-offset': zoomScaled(['coalesce', ['get', 'radius'], 7], 8, 13) }, paint: labelPaint });
     // 每條流向線旁直接寫期別與人次，不必回頭對照圖例
     map.addSource('od-flow-labels', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'od-flow-labels', type: 'symbol', source: 'od-flow-labels',
@@ -2430,6 +2432,7 @@ export class Radar implements OnDestroy {
 
   showMonth(index: number) {
     this.particleElapsed = index * TRAVERSE_MS;
+    this.timePhase.set(index === 0 ? 'baseline' : 'current');
     this.paused.set(true);
     store('exitpulse.paused', '1');
     this.redraw(false);
@@ -2483,9 +2486,15 @@ export class Radar implements OnDestroy {
     const card = document.querySelector<HTMLElement>('.station-preview');
     const cardEdge = card?.offsetParent ? innerWidth - card.getBoundingClientRect().left + 56 : 0;
     const right = Math.min(Math.max(!mid && this.detailOpen() && this.selected() ? (innerWidth <= 1100 ? 370 : 460) : 48, cardEdge), Math.max(48, innerWidth - left - 240));
-    const side = this.tower3d() && this.view() === 'pairs' ? 60 : 24;
-    return narrow ? { top: 120, bottom: Math.min(bottom, innerHeight * .48), left: side, right: side }
-      : { top: 68, bottom: this.view() === 'pairs' ? 112 : 48, left, right };
+    if (!narrow) return { top: 68, bottom: this.view() === 'pairs' ? 112 : 48, left, right };
+    let side = 24;
+    const pair = this.view() === 'pairs' ? this.selected() : null;
+    if (pair) {
+      const labelLength = Math.max(pair.origin.length, pair.destination.length);
+      // 站名置中於站點，額外留出描邊與畫面邊距。
+      side = Math.max(this.tower3d() ? 60 : 24, Math.ceil(labelLength * OD_STATION_LABEL_SIZE / 2) + 10);
+    }
+    return { top: 120, bottom: Math.min(bottom, innerHeight * .48), left: side, right: side };
   }
 
   toggleConditions() {

@@ -4,7 +4,7 @@ export type DayType = 'weekday' | 'workday' | 'weekend' | 'all';
 export type Period = { spec: string; kind: 'month' | 'date'; days: number; hours: [number, number]; recordedHours?: number[] };
 export type Relation = { station: string; daily: number | null; share: number | null; compareDaily?: number | null; compareShare?: number | null };
 export type DayEvents = { offDays: { date: string; note: string }[]; makeupDays: { date: string; note: string }[] };
-export type MatrixAnswer = { period: Period; stations: string[]; cells: number[][] };
+export type MatrixAnswer = { period: Period; stations: string[]; cells: number[][]; missingOrigins?: string[]; missingDestinations?: string[] };
 export type LeadersAnswer = {
   period: Period;
   compare: Period | null;
@@ -73,6 +73,11 @@ export function growth(now: number | null | undefined, before: number | null | u
   return now == null || before == null || before === 0 ? null : (now / before - 1) * 100;
 }
 
+/** 出站多於進站代表人流淨流入站區。 */
+export function networkNetInflow(row: NetworkRow): number | null {
+  return row.exitCovered === false ? null : change(row.exits, row.entries);
+}
+
 function rank(value: number | null, descending = true): number {
   return value == null ? -Infinity : descending ? value : -value;
 }
@@ -106,7 +111,7 @@ export function sortRelationTable(rows: readonly Relation[], col: RelationTableC
 export function sortNetworkTable(rows: readonly NetworkRow[], col: NetworkTableColumn, dir: TableSortDir): NetworkRow[] {
   if (col === 'station') return [...rows].sort((a, b) => (dir === 'asc' ? 1 : -1) * a.station.localeCompare(b.station, 'zh-Hant'));
   const val = (r: NetworkRow) => col === 'entries' ? r.entries : col === 'exits' ? r.exits
-    : col === 'net' ? (r.entries == null || r.exits == null ? null : r.entries - r.exits)
+    : col === 'net' ? networkNetInflow(r)
     : col === 'change' ? change(r.entries, r.compareEntries) : growth(r.entries, r.compareEntries);
   return [...rows].sort((a, b) => compareNullable(nan(val(a)), nan(val(b)), dir) || a.station.localeCompare(b.station, 'zh-Hant'));
 }

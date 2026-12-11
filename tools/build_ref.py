@@ -30,7 +30,7 @@ def calendar():
     days = {}
     for path in sorted(HOLIDAYS.glob('*.json')):
         for row in json.loads(path.read_text(encoding='utf-8')):
-            d = date(int(row['date'][:4]), int(row['date'][4:6]), int(row['date'][6:]))
+            d = date.fromisoformat(row['date'])
             note = row['description'] or None
             weekend = d.weekday() >= 5
             # The source marks every weekend as a holiday. Only a named day, or a weekday that is off, counts here.

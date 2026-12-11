@@ -14,11 +14,11 @@
 
 ## 為什麼做 ExitPulse
 
-單看各站進出人次，只知道哪一站人多。把旅次的起點和終點連回地圖上，才看得見哪兩站往來最密、哪條動線在不同月份與時段出現消長。點開正式站可直接試這三個例子：
+各站進出量能看出哪站最忙。把起點和終點接到地圖上，就能比較兩站之間的人次，以及不同月份或時段的變化。開啟正式站即可試用下方三個例子。
 
 - **南港 → 南港展覽館**：比較 `2022-09` 與 `2026-09` 平日早尖峰，日均從 `770.7` 增至 `1,594.4` 人次。站卡旁列出周邊設施與 6 公里生活圈現住人口。
 - **國父紀念館**：切到週末或 24 小時「環形指紋」，查看各時段進站分布與自動標出的爆量日。
-- **全線上班日**：選「純工作日」依政府行事曆排除國定假日並納入補班日，比較各站日均進站人次，不被連假天數稀釋。
+- **全線上班日**　選「純工作日」比較各站日均進站人次。這個選項按政府行事曆排除國定假日、納入補班日。
 
 ## 三種檢視與操作
 
@@ -30,7 +30,9 @@
 | **單站往來** | 這一站的人從哪裡來、往哪裡去 | 點六線色塊或輸入站名／站代號（如 `BL12`、`R10`）按 Enter 切站。「比站」並列兩站曲線，附 24 小時環形指紋、站型判讀、距離分段、爆量日、重大事件註記與歷年走勢 |
 | **全線人次** | 整個路網的人潮集中在哪裡 | 切換「進站量」（空心圓表當期、實心內圓表對照期）與「淨進出」（橘色淨流入、藍色淨流出，前 10 大站直接標人次）。含各站、每天、歷年、互搭表、榜單、紀錄六分頁 |
 
-三種模式皆支援網址同步、`?embed=1` 嵌入模式、一鍵匯出 `1200×630` PNG 分享圖卡與相容 Excel 的 UTF-8 BOM CSV。地圖提供 OpenFreeMap「簡潔／詳圖」與國土測繪中心「臺灣地圖」即時切換、3D 立體地標視角、Photon 地名搜尋、日出日落漸變時間軸與車站出口沿革圖釘。
+三種模式都支援網址同步及 `?embed=1` 嵌入，也可直接匯出 `1200×630` PNG 分享圖卡與 Excel 可讀的 UTF-8 BOM CSV。
+
+底圖可即時切換 OpenFreeMap「簡潔／詳圖」與國土測繪中心「臺灣地圖」。地圖也提供 3D 立體地標視角、Photon 地名搜尋、日出日落漸變時間軸及車站出口沿革圖釘。
 
 | 快捷鍵 | 動作 |
 | --- | --- |
@@ -73,6 +75,8 @@ uvicorn main:app --app-dir apps/api --host 127.0.0.1 --port 5011
 ```
 
 互動式 API 文件位在 [http://127.0.0.1:5011/docs](http://127.0.0.1:5011/docs)。建議綁在 `127.0.0.1`，避開 Windows `localhost` 優先嘗試 IPv6 造成的 2 秒逾時。
+
+開啟 [本機就緒檢查](http://127.0.0.1:5011/ready) 確認 API 讀得到月份目錄，再用 [月份清單](http://127.0.0.1:5011/api/v1/od/months) 確認要查的月份已匯入。`/ready` 回傳 200 時，月份清單仍可能是空的。
 
 ### 3. 啟動 Angular 前端
 
@@ -140,16 +144,16 @@ flowchart LR
 
 - **匯入與壓縮**：每月資料通過日期、時段與矩陣完整度驗證後才於單一交易內發布，逐時旅次採 `trip_groups` 分組陣列儲存（117 個月由 36.51 GiB 降至 4.15 GiB）。
 - **查詢與併發保護**：API 透過常駐 Python 行程池執行分析，同鍵併發請求合併計算，排隊滿載回 429，逾時回 504。詳細端點規格與效能實測見 [docs/API.md](docs/API.md)。
-- **核心文件**：所有規格與技術文件整理於 [docs/README.md](docs/README.md)，包含產品需求規格 [PRODUCT.md](PRODUCT.md)、設計規範 [DESIGN.md](DESIGN.md)、分析口徑與限制 [docs/METHODOLOGY.md](docs/METHODOLOGY.md) 與架構決策 [docs/DECISIONS.md](docs/DECISIONS.md)。
+- 文件入口見 [docs/README.md](docs/README.md)。也可直接查 [PRODUCT.md](PRODUCT.md)、[DESIGN.md](DESIGN.md)、[docs/METHODOLOGY.md](docs/METHODOLOGY.md) 與 [docs/DECISIONS.md](docs/DECISIONS.md)。
 
 ## 我如何用 AI 開發並驗證
 
 這個專案從頭到尾由我指揮 AI 工具完成，包含程式、測試與文件。以下只寫專案裡查得到的做法：
 
-- **規格與規則寫成文件**：需求寫在 [PRODUCT.md](PRODUCT.md)（含需求編號與驗收條件），介面規則在 [DESIGN.md](DESIGN.md)，專案規範在 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- **先寫規格再實作**：行為基準、差異規格與驗收情境見 [OpenSpec](openspec/README.md)，產品目標與需求編號見 [PRODUCT.md](PRODUCT.md)，介面細節見 [DESIGN.md](DESIGN.md)。
 - **小步提交與人工授權**：40 個以上 Conventional Commits 小步提交，推送、部署與刪除資料均須我明確授權。
 - **跨工作階段接力靠文件**：[docs/PROGRESS.md](docs/PROGRESS.md) 記已驗證改動，[docs/NEXT.md](docs/NEXT.md) 收待辦，[docs/DECISIONS.md](docs/DECISIONS.md) 留取捨理由。
-- **改動後一定跑測試**：後端 `python -m unittest discover -s tests` 目前 106 個通過、31 個因無資料庫略過，前端跑 `npm --prefix apps/web test` 與 `test:e2e` 煙霧測試。改寫為 FastAPI 時，曾拿舊 API 的 27 組回應當黃金樣本逐位元比對。
+- **改動後跑測試**。後端用 `python -m unittest discover -s tests`，前端用 `npm --prefix apps/web test` 與 `test:e2e` 做 smoke test。一次未連資料庫的後端紀錄為 106 項通過、31 項略過。改用 FastAPI 時，也以舊 API 的 27 組回應逐位元比對。
 - **不信任 AI 的自我報告**：資安審查以 gitleaks、trivy、hadolint、bandit、semgrep、pip-audit 與本機 OWASP ZAP 實際掃描，每一筆告警皆回到程式碼逐條判讀真問題與誤報。
 - **沒驗證的就如實標示**：尚未做過真人使用者測試（`exitpulse_api` 唯讀資料庫角色與寫入拒絕已於正式環境實際驗證）。
 
@@ -162,7 +166,7 @@ ExitPulse 是沒有帳號登入的公開唯讀服務。2026-11-24 完成一輪�
 - API 容器尚未啟用唯讀檔案系統，容器基底映像尚未固定 `@sha256`。
 - `systemd` 單元檔加固與 Photon 查詢隱私說明待補。
 
-完整縱深防禦清單、10 項弱點掃描明細與待改善項目請見 **[SECURITY.md](SECURITY.md)**，三項核心資安取捨與代價評估請見 **[docs/DECISIONS.md](docs/DECISIONS.md#2026-11-24-資安的三個取捨)**。
+**[SECURITY.md](SECURITY.md)** 列出各層防護、10 項弱點掃描結果與待改善項目。三項資安決策及代價見 **[docs/DECISIONS.md](docs/DECISIONS.md#2026-11-24-資安的三個取捨)**。
 
 ## 資料限制與授權
 

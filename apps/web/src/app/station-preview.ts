@@ -1,6 +1,6 @@
 // 地圖點選車站後的浮動資訊卡：旅次快照、周邊設施/景點/YouBike 與各年代出入口清單。
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input, linkedSignal, output } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { AnimatedCount } from './animated-count';
 import { StationHistory } from './station-history';
 import type { StationHistoryLine } from './station-history-model';
@@ -58,7 +58,7 @@ export interface StationSnapshot {
 
 @Component({
   selector: 'section[app-station-preview]',
-  imports: [DecimalPipe, AnimatedCount, StationHistory],
+  imports: [DecimalPipe, NgTemplateOutlet, AnimatedCount, StationHistory],
   templateUrl: './station-preview.html',
   styleUrl: './station-preview.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

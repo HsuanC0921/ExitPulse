@@ -4,7 +4,7 @@
 
 ## 一鍵部署可自動更新版本（推薦）
 
-在全新的 Linux 主機裝好 Docker Engine 與 Docker Compose v2 後，抓下程式碼只要一個指令即可自動完成：產生 `.env` 與隨機強密碼、建置前端、啟動 PostgreSQL 18、零前置自動建立 UTF-8 資料庫與匯入公開資料、啟動服務，並自動啟用每月／每週定時更新排程：
+先在 Linux 主機安裝 Docker Engine 和 Docker Compose v2，再下載程式碼。執行下方指令會產生 `.env` 及隨機強密碼、建置前端、啟動 PostgreSQL 18、建立 UTF-8 資料庫並匯入公開資料。安裝完成後會啟動服務及每月、每週更新排程。
 
 ```sh
 git clone https://github.com/HsuanC0921/ExitPulse.git
@@ -92,7 +92,7 @@ docker compose --env-file .env -f deploy/docker-compose.prod.yml build api
 
 ### 路線 A：零前置由公開資料全自動建庫（無需先手動建表或匯入）
 
-全新環境只要資料庫服務起來，執行單指令一鍵初始化即可自動確認／建立 UTF-8 資料庫、檢查假日曆、下載近 12 個月旅次、重建跨月索引、抓取行政區人口／車站出口／景點／YouBike，並驗證及產出預設比較 `od/default.json`。下載快取保留在專案的 `data/`，中斷後可直接重跑：
+先啟動資料庫服務，再執行下方初始化指令。程式會建立或確認 UTF-8 資料庫、檢查假日曆、下載近 12 個月旅次並重建跨月索引。接著抓行政區人口、車站出口、景點及 YouBike 資料，驗證後產出預設比較 `od/default.json`。下載快取在 `data/`，中斷後可直接重跑。
 
 ```sh
 mkdir -p data

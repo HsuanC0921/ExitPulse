@@ -15,8 +15,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  specifications:
+    name: OpenSpec validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: 驗證主規格與進行中的變更
+        run: npx --yes --package @fission-ai/openspec@2.3.0 -- openspec validate --all --strict --no-interactive
+      - name: 驗證封存變更
+        run: npx --yes --package @fission-ai/openspec@2.3.0 -- openspec validate --archived --no-interactive
+
   backend:
     name: Backend tests
+    needs: specifications
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -34,6 +49,7 @@ jobs:
 
   frontend:
     name: Frontend tests and build
+    needs: specifications
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

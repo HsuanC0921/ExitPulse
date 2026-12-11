@@ -1,5 +1,6 @@
 """analyze_od 比較邏輯測試：可比較時段建議、新站與單邊站、逆轉與逐時剖面。"""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -62,6 +63,35 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(ab['baselineOriginTotal'], 80)
         self.assertEqual(ab['currentOriginTotal'], 20)
         self.assertEqual(len(rows), 2)
+
+    def test_pair_score_caps_daily_volume_and_applies_reversal_bonus(self):
+        baseline = {('A', 'B'): 800, ('B', 'A'): 200, ('A', 'C'): 200, ('A', 'X'): 9000}
+        current = {('A', 'B'): 200, ('B', 'A'): 800, ('A', 'C'): 800, ('A', 'X'): 9000}
+        stations = {'A', 'B', 'C'}
+        row, = compare(baseline, current, 1, 2, stations, 20, only=('A', 'B'))
+        self.assertEqual((row['baselineDaily'], row['currentDaily']), (800, 100))
+        self.assertAlmostEqual(row['deltaSharePp'], -60)
+        self.assertTrue(row['reversal'])
+        self.assertAlmostEqual(row['score'], 75 * math.sqrt(5))
+
+        below_threshold, = compare(baseline, current, 1, 2, stations, 501, only=('A', 'B'))
+        self.assertFalse(below_threshold['reversal'])
+        self.assertAlmostEqual(below_threshold['score'], 60 * math.sqrt(5))
+
+    def test_reversal_requires_both_index_thresholds_and_opposite_signs(self):
+        def flows(forward, reverse):
+            return {('A', 'B'): forward, ('B', 'A'): reverse}
+
+        cases = [
+            ((55, 45), (85, 115), True),   # +0.10 to -0.15: both boundaries met
+            ((54, 46), (40, 60), False),   # +0.08 to -0.20: both must reach 0.10
+            ((55, 45), (86, 114), False),  # +0.10 to -0.14: difference is only 0.24
+            ((55, 45), (70, 30), False),   # +0.10 to +0.40: no direction change
+        ]
+        for baseline, current, expected in cases:
+            with self.subTest(baseline=baseline, current=current):
+                row, = compare(flows(*baseline), flows(*current), 1, 1, {'A', 'B'}, 1, only=('A', 'B'))
+                self.assertIs(row['reversal'], expected)
 
     def test_zero_baseline_has_no_growth_rate(self):
         rows = compare({('A', 'C'): 10}, {('A', 'B'): 10}, 1, 1, {'A', 'B', 'C'}, 0)

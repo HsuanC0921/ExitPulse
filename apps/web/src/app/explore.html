@@ -247,20 +247,6 @@
     </div>
   }
 
-  <div [class.wide-backdrop]="wideView()" (click)="wideView() && $event.target === $event.currentTarget && setWideView(false)">
-  <div [class.wide-sheet]="wideView()" [attr.role]="wideView() ? 'dialog' : null" [attr.aria-modal]="wideView() ? 'true' : null" [attr.aria-label]="wideView() ? '放大檢視數據' : null" (keydown.escape)="wideView() && setWideView(false)">
-  @if (wideView()) {
-    <div class="wide-head">
-      <strong>{{ (mode() === 'station' ? station() : '全線') + ' · ' + (unit() === 'date' ? periodDate() : periodBaseText()) + ' · ' + hoursText() }}</strong>
-      <div class="wide-tabs">
-        @for (t of sections(); track t[0]) { <button type="button" [attr.aria-pressed]="activeSection() === t[0]" (click)="section.set(t[0])">{{ t[1] }}</button> }
-      </div>
-      <button type="button" class="wide-close" (click)="setWideView(false)">縮回側欄</button>
-    </div>
-  }
-  <div [class.wide-grid]="wideView()">
-  <div>
-
   @if (mode() === 'station' && activeSection() === 'hours' && stationAnswer(); as a) {
     @if (hourChart(); as h) {
       <div class="block-head">
@@ -359,7 +345,7 @@
 
   @if (activeSection() === 'days' && calendarChart(); as c) {
     @defer (on immediate) {
-      <app-month-calendar animate.enter="content-arrive" [chart]="c" [month]="month()" [firstDate]="firstDate()" [wideView]="wideView()" [selected]="unit() === 'date' ? date() : null" (pick)="pickDate($event)" />
+      <app-month-calendar animate.enter="content-arrive" [chart]="c" [month]="month()" [firstDate]="firstDate()" [selected]="unit() === 'date' ? date() : null" (pick)="pickDate($event)" />
     } @placeholder {
       <p class="status" role="status">正在載入月曆元件…</p>
     }
@@ -466,19 +452,7 @@
         </select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label>
       </div>
     </div>
-    @if (toolsOpen()) {
-    <div class="result-tools-body">
-    <div class="tools">
-      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><input type="search" placeholder="篩選站名" aria-label="篩選站名" [value]="query()" (input)="query.set($any($event.target).value)"></label>
-      <button type="button" class="export" (click)="exportCard()" [disabled]="loading() || !!failure() || unrecorded() || sameAsCompare() || !stationAnswer()" aria-label="下載單站人流圖卡" title="下載分享圖卡 (PNG)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>圖卡</span></button>
-      <button type="button" class="export" (click)="exportCsv()" [disabled]="loading() || !!failure() || sameAsCompare() || !relations().length" [attr.aria-label]="'匯出這 ' + relations().length + ' 站表格'" [title]="'匯出這 ' + relations().length + ' 站表格'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>匯出</span></button>
-      @if (cardNotice()) { <span class="notice" role="status">{{ cardNotice() }}</span> }
-    </div>
-    <div class="chips line-filter" role="group" aria-label="依路線篩選">
-      @for (code of lineCodes; track code) { <button type="button" [attr.aria-pressed]="lineFilter() === code" [style.--line]="'var(--' + code + ')'" [attr.data-code]="code" [title]="lineNames[code]" (click)="setLine(code)">{{ code }}</button> }
-    </div>
-    </div>
-    }
+    <ng-container *ngTemplateOutlet="resultTools; context: { answer: stationAnswer(), count: relations().length, cardLabel: '下載單站人流圖卡' }" />
     @if (listStyle() === 'cards') { <div class="list-head"><span>車站</span><button type="button" class="list-sort-head" [class.asc]="relationSortReverse()" [attr.aria-label]="'排序：' + (relationSortReverse() ? '由小到大' : '由大到小') + '，點一下反轉'" [title]="relationSortReverse() ? '由小到大，點一下改回由大到小' : '由大到小，點一下改為由小到大'" (click)="relationSortReverse.set(!relationSortReverse())">{{ a.compare ? '增減（人次／日）' : relationSort() === 'share' ? (direction() === 'outbound' ? '占出發比' : '占抵達比') : (a.period.kind === 'date' ? '當天人次' : '每日人次') }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button></div> }
     @if (listStyle() === 'table') {
       <div class="table-wrap" animate.enter="content-arrive" tabindex="0" role="region" aria-label="起訖流向資料表">
@@ -486,10 +460,10 @@
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th scope="col"><button type="button" (click)="sortRelationCol('station')">車站{{ relTableCol() === 'station' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              <th scope="col" class="num"><button type="button" (click)="sortRelationCol('daily')">人次{{ relTableCol() === 'daily' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              <th scope="col" class="num"><button type="button" (click)="sortRelationCol('share')">占比{{ relTableCol() === 'share' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              @if (a.compare) { <th scope="col" class="num"><button type="button" (click)="sortRelationCol('change')">增減{{ relTableCol() === 'change' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th> }
+              <th scope="col" [attr.aria-sort]="tableAriaSort(relTableCol() === 'station')"><button type="button" (click)="sortRelationCol('station')">車站<span aria-hidden="true">{{ relTableCol() === 'station' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(relTableCol() === 'daily')"><button type="button" (click)="sortRelationCol('daily')">人次<span aria-hidden="true">{{ relTableCol() === 'daily' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(relTableCol() === 'share')"><button type="button" (click)="sortRelationCol('share')">占比<span aria-hidden="true">{{ relTableCol() === 'share' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              @if (a.compare) { <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(relTableCol() === 'change')"><button type="button" (click)="sortRelationCol('change')">增減<span aria-hidden="true">{{ relTableCol() === 'change' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th> }
             </tr>
           </thead>
           <tbody>
@@ -587,19 +561,7 @@
         </select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label>
       </div>
     </div>
-    @if (toolsOpen()) {
-    <div class="result-tools-body">
-    <div class="tools">
-      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><input type="search" placeholder="篩選站名" aria-label="篩選站名" [value]="query()" (input)="query.set($any($event.target).value)"></label>
-      <button type="button" class="export" (click)="exportCard()" [disabled]="loading() || !!failure() || unrecorded() || sameAsCompare() || !networkAnswer()" aria-label="下載全線人流圖卡" title="下載分享圖卡 (PNG)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>圖卡</span></button>
-      <button type="button" class="export" (click)="exportCsv()" [disabled]="loading() || !!failure() || sameAsCompare() || !networkRows().length" [attr.aria-label]="'匯出這 ' + networkRows().length + ' 站表格'" [title]="'匯出這 ' + networkRows().length + ' 站表格'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>匯出</span></button>
-      @if (cardNotice()) { <span class="notice" role="status">{{ cardNotice() }}</span> }
-    </div>
-    <div class="chips line-filter" role="group" aria-label="依路線篩選">
-      @for (code of lineCodes; track code) { <button type="button" [attr.aria-pressed]="lineFilter() === code" [style.--line]="'var(--' + code + ')'" [attr.data-code]="code" [title]="lineNames[code]" (click)="setLine(code)">{{ code }}</button> }
-    </div>
-    </div>
-    }
+    <ng-container *ngTemplateOutlet="resultTools; context: { answer: networkAnswer(), count: networkRows().length, cardLabel: '下載全線人流圖卡' }" />
     @if (listStyle() === 'cards') { <div class="list-head"><span>車站</span><button type="button" class="list-sort-head" [class.asc]="networkSortReverse()" [attr.aria-label]="'排序：' + (networkSortReverse() ? '由小到大' : '由大到小') + '，點一下反轉'" [title]="networkSortReverse() ? '由小到大，點一下改回由大到小' : '由大到小，點一下改為由小到大'" (click)="networkSortReverse.set(!networkSortReverse())">{{ a.compare ? '進站增減（人次／日）' : networkSort() === 'exits' ? '每日出站' : '每日進站' }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button></div> }
     @if (listStyle() === 'table') {
       <div class="table-wrap" animate.enter="content-arrive" tabindex="0" role="region" aria-label="全線各站旅次資料表">
@@ -607,11 +569,11 @@
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th scope="col"><button type="button" (click)="sortNetworkCol('station')">車站{{ netTableCol() === 'station' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              <th scope="col" class="num"><button type="button" (click)="sortNetworkCol('entries')">進站{{ netTableCol() === 'entries' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              <th scope="col" class="num"><button type="button" (click)="sortNetworkCol('exits')">出站{{ netTableCol() === 'exits' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              <th scope="col" class="num"><button type="button" (click)="sortNetworkCol('net')">淨流{{ netTableCol() === 'net' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th>
-              @if (a.compare) { <th scope="col" class="num"><button type="button" (click)="sortNetworkCol('change')">增減{{ netTableCol() === 'change' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</button></th> }
+              <th scope="col" [attr.aria-sort]="tableAriaSort(netTableCol() === 'station')"><button type="button" (click)="sortNetworkCol('station')">車站<span aria-hidden="true">{{ netTableCol() === 'station' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(netTableCol() === 'entries')"><button type="button" (click)="sortNetworkCol('entries')">進站<span aria-hidden="true">{{ netTableCol() === 'entries' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(netTableCol() === 'exits')"><button type="button" (click)="sortNetworkCol('exits')">出站<span aria-hidden="true">{{ netTableCol() === 'exits' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(netTableCol() === 'net')"><button type="button" (click)="sortNetworkCol('net')">淨流入（出－進）<span aria-hidden="true">{{ netTableCol() === 'net' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th>
+              @if (a.compare) { <th scope="col" class="num" [attr.aria-sort]="tableAriaSort(netTableCol() === 'change')"><button type="button" (click)="sortNetworkCol('change')">增減<span aria-hidden="true">{{ netTableCol() === 'change' ? (tableDir() === 'desc' ? ' ↓' : ' ↑') : '' }}</span></button></th> }
             </tr>
           </thead>
           <tbody>
@@ -621,7 +583,7 @@
                 <td><button type="button" class="link-cell" [attr.aria-pressed]="selectedRank() === r.station"><span class="station"><span class="codes">@for (l of linesOf()(r.station); track l.code) { <b class="badge" [style.--line]="l.color" [attr.data-code]="l.code">{{ stationCode(l.code, r.station) }}</b> }</span><span class="nm">{{ r.station }}</span></span></button>@if (r.entries == null) { <b class="state-pill">{{ stationMissingLabel(r.station) }}</b> }</td>
                 <td class="num">{{ r.entries == null ? '—' : (r.entries | number:'1.0-0') }}</td>
                 <td class="num">{{ r.exits == null ? '—' : (r.exits | number:'1.0-0') }}</td>
-                <td class="num">{{ r.entries == null || r.exits == null ? '—' : signed(r.entries - r.exits) }}</td>
+                <td class="num">{{ signed(networkNetInflow(r)) }}</td>
                 @if (a.compare) {
                   <td class="num" [class.down]="(delta(r.entries, r.compareEntries) ?? 0) < 0">{{ r.entries == null ? '—' : r.compareEntries == null ? '新' : signed(delta(r.entries, r.compareEntries)) }}</td>
                 }
@@ -806,60 +768,20 @@
     }
   }
 
-  </div>
-  @if (wideView()) {
-    <aside class="wide-aside" aria-label="並排圖表對照">
-      @if (mode() === 'station' && stationAnswer(); as a) {
-        <h2>24 小時進／出站對照</h2>
-        @if (dualHourPoints(); as dual) {
-          <svg class="dual-chart" viewBox="0 0 240 64" [style.--line]="linesOf()(a.station)[0]?.color" role="img" [attr.aria-label]="a.station + '24 小時進站與出站曲線'">
-            <polyline class="line-b" [attr.points]="dual.exits" />
-            <polyline class="line-a" [attr.points]="dual.entries" />
-          </svg>
-          <div class="dual-legend"><span><i class="swatch a"></i>進站</span><span><i class="swatch b"></i>出站</span></div>
-        }
-        @if (stationMetrics(); as sm) {
-          <div class="metrics-strip">
-            <div><small>尖峰進站</small><b>{{ sm.peakHour == null ? '—' : sm.peakHour + ' 點' }}</b></div>
-            <div><small>進出比</small><b>{{ sm.ioRatio ?? '—' }}</b></div>
-            <div><small>淨流向</small><b>{{ signed(sm.netFlow) }}</b></div>
-          </div>
-        }
-      } @else if (mode() === 'network' && networkAnswer(); as na) {
-        @if (lineSummaries().length) {
-          <h2>各路線日均進站比較</h2>
-          <ol class="relations">
-            @for (l of lineSummaries(); track l.code; let i = $index) {
-              <li><button type="button" [style.--line]="'var(--' + l.code + ')'" (click)="setLine(l.code); setWideView(false)">
-                <span class="rank" [class.top]="i < 3">{{ i + 1 }}</span>
-                <span class="name-col">
-                  <span class="name-row"><b>{{ l.name }}</b><small>{{ l.stationCount }} 站</small></span>
-                  <span class="meter">
-                    @if (l.compareEntries != null) { <i class="old" [style.transform]="'scaleX(' + (l.compareEntries / lineSummaryMax()) + ')'"></i> }
-                    @if (l.entries != null) { <i [style.transform]="'scaleX(' + (l.entries / lineSummaryMax()) + ')'"></i> }
-                  </span>
-                  <small>
-                    @if (l.partial && l.entries == null) { 月中通車，可改查單日 }
-                    @else if (l.entries != null) { {{ l.entries | number:'1.0-1' }} 人次 }
-                    @else { {{ l.unopened ? '本期未通車' : '本期無紀錄' }} }
-                    @if (na.compare) {
-                      · 對照 {{ l.comparePartial && l.compareEntries == null ? '月中通車' : l.compareEntries != null ? (l.compareEntries | number:'1.0-1') + ' 人次' : (l.compareUnopened ? '未通車' : '無紀錄') }}
-                    }
-                  </small>
-                </span>
-                @if (na.compare && !l.partial && !l.comparePartial && l.entries != null && l.compareEntries != null) {
-                  <span class="delta" [class.down]="l.entries < l.compareEntries">{{ signed(l.entries - l.compareEntries) }}</span>
-                } @else if (!na.compare && l.share != null) {
-                  <span class="delta plain">{{ l.share | number:'1.0-0' }}%</span>
-                }
-              </button></li>
-            }
-          </ol>
-        }
-      }
-    </aside>
-  }
-  </div>
-  </div>
-  </div>
 </div>
+
+<ng-template #resultTools let-answer="answer" let-count="count" let-cardLabel="cardLabel">
+    @if (toolsOpen()) {
+    <div class="result-tools-body">
+    <div class="tools">
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><input type="search" placeholder="篩選站名" aria-label="篩選站名" [value]="query()" (input)="query.set($any($event.target).value)"></label>
+      <button type="button" class="export" (click)="exportCard()" [disabled]="loading() || !!failure() || unrecorded() || sameAsCompare() || !answer" [attr.aria-label]="cardLabel" title="下載分享圖卡 (PNG)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>圖卡</span></button>
+      <button type="button" class="export" (click)="exportCsv()" [disabled]="loading() || !!failure() || sameAsCompare() || !count" [attr.aria-label]="'匯出這 ' + count + ' 站表格'" [title]="'匯出這 ' + count + ' 站表格'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>匯出</span></button>
+      @if (cardNotice()) { <span class="notice" role="status">{{ cardNotice() }}</span> }
+    </div>
+    <div class="chips line-filter" role="group" aria-label="依路線篩選">
+      @for (code of lineCodes; track code) { <button type="button" [attr.aria-pressed]="lineFilter() === code" [style.--line]="'var(--' + code + ')'" [attr.data-code]="code" [title]="lineNames[code]" (click)="setLine(code)">{{ code }}</button> }
+    </div>
+    </div>
+    }
+</ng-template>

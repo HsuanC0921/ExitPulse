@@ -7,7 +7,7 @@
       [title]="d.date + '（' + dayName(d.date) + '）' + (d.note ? ' ' + d.note : '') + (d.date < firstDate() || d.entries == null ? ' 無本站旅次紀錄' : ' 進站 ' + (d.entries | number) + ' 人次') + (d.surge ? '，比同類型日多很多' : d.low ? '，比同類型日少' : '')"
       [disabled]="d.date < firstDate() || d.entries == null" [attr.aria-label]="d.day + '，' + d.date + '（' + dayName(d.date) + '）' + (d.date < firstDate() || d.entries == null ? '無本站旅次紀錄' : (d.note ? d.note + '，' : '') + '進站 ' + (d.entries | number) + ' 人次')" (click)="pick.emit(d.date)">
       @if (d.height != null && d.date >= firstDate()) { <b [style.transform]="'scaleY(' + d.height + ')'"></b> }
-      <span class="day-head"><span>{{ d.day }}</span>@if (wideView() && d.entries != null && d.date >= firstDate()) { <small class="day-val">{{ d.entries | number:'1.0-0' }}</small> }</span>
+      <span class="day-head"><span>{{ d.day }}</span></span>
     </button>
   }
 </div>

@@ -3,7 +3,6 @@ import { DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import type { DayType, MatrixAnswer, Period } from './explore-model';
 
-type CoveredMatrix = MatrixAnswer & { missingOrigins?: string[]; missingDestinations?: string[] };
 type GroupPeriod = { period: Period; daily: number | null; missingOrigins: string[]; missingDestinations: string[] };
 type GroupFlow = { current: GroupPeriod; compare: GroupPeriod | null };
 
@@ -13,7 +12,7 @@ type GroupFlow = { current: GroupPeriod; compare: GroupPeriod | null };
   changeDetection: ChangeDetectionStrategy.OnPush, encapsulation: ViewEncapsulation.None,
 })
 export class OdMatrix {
-  readonly matrix = input.required<CoveredMatrix>();
+  readonly matrix = input.required<MatrixAnswer>();
   readonly max = input.required<number>();
   readonly days = input<DayType>('weekday');
   readonly compare = input<string | null>(null);

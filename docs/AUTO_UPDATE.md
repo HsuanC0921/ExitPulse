@@ -1,6 +1,6 @@
 # VPS 自動更新設計
 
-目標：個人或小團隊的單台 VPS，維護成本低，失敗能回滾，不會匯入一半就影響線上資料。
+這套流程供個人或小團隊在單台 VPS 使用，以降低維護成本。資料通過檢查後才發布，以免尚未匯入完的資料影響線上查詢。更新失敗時可回復。
 
 ## 現況盤點（決定了設計可以多簡單）
 
@@ -13,13 +13,13 @@
 | 重複執行 | `import_od_range.py` 已匯入的月份會略過 | 排程重跑是安全的 |
 | API 讀取 | 常駐程序，目錄查詢快取 5 秒，查詢結果快取 120 秒 | 新月份發布後 5 秒內可見，不必重啟 API |
 
-截至 `v1.4.0` 的補齊狀況與後續保留項：
-1. **已補齊**：`tools/setup.py` 已改為動態查詢索引取得最新月份與自動建庫、`tools/update_auxiliary.py` 自動檢查當年與隔年假日曆並保留 `--with-metro-map`、圖資更新腳本 `tools/fetch-metro-osm.mjs` 加入 90% 站數下限防護與 `.bak` 備份，並已建立 `deploy/update-all.sh` 搭配 `tools/notify.py` 於更新失敗時發送 Webhook／Telegram 告警。
-2. **後續保留項**：待日後補入的僅剩發布前 `pg_dump` 自動輪轉備份，以及新通車車站缺座標（`unplaced`）時的硬性阻斷條件。
+`tools/setup.py` 依官方索引選擇月份並建立資料庫。`tools/update_auxiliary.py` 檢查當年與隔年的假日曆，也可加 `--with-metro-map` 更新圖資。圖資更新保留 `.bak`，最低站數門檻為 90%。`deploy/update-all.sh` 會透過 `tools/notify.py` 發送已設定的失敗告警。
+
+`tools/update_monthly.py` 遇缺少新站座標會停止發布。有 `pg_dump` 與連線設定時，發布前備份目錄與參考資料，保留最近五份備份。
 
 ## 一、資料自動更新（每月）
 
-流程由一支 `tools/update_monthly.py` 串起，systemd timer 每天 03:30 跑一次。每天跑比每月跑更穩，因為官方發布日不固定，沒有新月份時直接結束。
+官方發布日不固定。`systemd` timer 每天 03:30 執行 `tools/update_monthly.py` 檢查新月份。沒有新資料就結束。
 
 ```mermaid
 flowchart TD
@@ -44,8 +44,8 @@ flowchart TD
 設計重點：
 
 - **切換點只有一步**：把月份寫進 `exitpulse_catalog`。回滾就是刪掉這一列，月份 schema 可以留著重查。
-- **年度假日曆守門**：`build_ref.py` 依賴 `tools/holidays/{年}.json`，若新年度缺少假日檔，`calendar()` 會將元旦、春節等靜默視為一般平日且不報錯。`update_monthly.py` 在匯入該年首個月份前必須先確認檔案存在（資料來源：行政院人事行政總處辦公日曆表 data.gov.tw），缺檔即停止發布並告警。
-- **新通車車站座標守門**：`build_ref.py` 遇缺座標站點預設只印出 `no coordinates for:` 而不失敗，未來萬大線、環狀線北段等新線通車時容易靜默少一站。因此必須把 `unplaced` 非空列為阻斷條件，缺座標就不發布並告警。
+- `update_monthly.py` 逐月匯入前檢查 `tools/holidays/{年}.json`。缺檔時停止發布，並依通知設定發送告警。
+- `build_ref.py` 以 `no coordinates for:` 列出缺座標的車站。`update_monthly.py` 讀到此訊息就停止發布，並依通知設定發送告警。
 - **冒煙測試沿用現有工具**：發布後直接執行現有 `tools/smoke.py`，不另外重寫測試腳本。
 - **合理性檢查要比 `verify_od` 多一層**：新月份總人次與前三個月同類型日（平日或假日天數校正後）比較，偏離太大就不發布。官方偶爾會補資料或格式變動，這是最可能出事的地方。
 - **失敗告警**：最簡單的做法是 systemd `OnFailure=` 呼叫一支 shell，用 Telegram bot 或 `ntfy.sh` 推一則訊息，不必架監控系統。

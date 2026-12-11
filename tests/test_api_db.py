@@ -3,6 +3,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from psycopg.errors import DivisionByZero
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'apps' / 'api'))
@@ -12,7 +13,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import main  # noqa: E402
 from analyze_od import get_pair, get_radar  # noqa: E402
-from od_postgres import get_availability, get_catalog, get_months, open_month  # noqa: E402
+from od_postgres import database, get_availability, get_catalog, get_months, month_exists, open_month, publish_month  # noqa: E402
 from query_od import get_calendar, get_matrix, get_network, get_relation_hours, get_station, get_trend  # noqa: E402
 from station_info import get_station_info  # noqa: E402
 
@@ -24,6 +25,18 @@ class RealDatabaseContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(main.app)
+
+    def test_failed_catalog_transaction_is_never_visible_to_another_connection(self):
+        month = '2099-12'
+        with database() as reader:
+            self.assertFalse(month_exists(reader, month), 'The transaction fixture month must be unpublished')
+            with self.assertRaises(DivisionByZero):
+                with database() as writer:
+                    publish_month(writer, month)
+                    self.assertTrue(month_exists(writer, month))
+                    self.assertFalse(month_exists(reader, month))
+                    writer.execute('SELECT 1 / 0')
+            self.assertFalse(month_exists(reader, month))
 
     def test_months_and_station_match_imported_functions(self):
         r_months = self.client.get('/api/v1/od/months')
@@ -57,15 +70,18 @@ class RealDatabaseContract(unittest.TestCase):
         self.assertEqual(r_mat.json(), get_matrix('2026-09', 'weekday', 7, 10, 12))
 
     def test_hours_mismatch_unrecorded_hours_missing_month_and_bad_request(self):
-        # 2022-09 與 2026-09 在 02-07 時段有紀錄小時不同，應回 422 hours_mismatch
+        # 兩期在 02-07 無法形成完整的比較日期，應回傳可用的 05-07。
         r_mismatch = self.client.get('/api/v1/od/radar', params={
             'baseline': '2022-09', 'current': '2026-09', 'start': 2, 'end': 7, 'weekend': False,
         })
         self.assertEqual(r_mismatch.status_code, 422)
         body = r_mismatch.json()
         self.assertEqual(body.get('code'), 'hours_mismatch')
-        self.assertIn('recordedHours', body)
-        self.assertIn('suggested', body)
+        recorded = body['recordedHours']
+        self.assertEqual(set(recorded), {'baseline', 'current'})
+        for hours in recorded.values():
+            self.assertEqual([hour for hour in hours if 2 <= hour < 7], [5, 6])
+        self.assertEqual(body['suggested'], [5, 7])
 
         # 2026-09-15 的 02-05 時段無旅次紀錄，應回 422 unrecorded_hours
         r_unrec = self.client.get('/api/v1/od/matrix', params={
@@ -102,33 +118,23 @@ class RealDatabaseContract(unittest.TestCase):
         self.assertEqual(self.client.get('/api/v1/od/pair', params={**params, 'weekend': True}).status_code, 400)
 
     def test_remaining_endpoints_match_imported_functions(self):
-        r_avail = self.client.get('/api/v1/od/availability')
-        self.assertEqual(r_avail.status_code, 200)
-        self.assertEqual(r_avail.json(), get_availability())
-
-        r_cat = self.client.get('/api/v1/od/catalog')
-        self.assertEqual(r_cat.status_code, 200)
-        self.assertEqual(r_cat.json(), get_catalog())
-
-        r_info = self.client.get('/api/v1/od/station-info', params={'name': '台北車站', 'period': '2026-09'})
-        self.assertEqual(r_info.status_code, 200)
-        self.assertEqual(r_info.json(), get_station_info('台北車站', '2026-09'))
-
-        r_net = self.client.get('/api/v1/od/network', params={'period': '2026-09', 'days': 'weekday', 'start': 7, 'end': 10})
-        self.assertEqual(r_net.status_code, 200)
-        self.assertEqual(r_net.json(), get_network('2026-09', None, 'weekday', 7, 10, False))
-
-        r_trend = self.client.get('/api/v1/od/trend', params={'name': '台北車站', 'days': 'weekday'})
-        self.assertEqual(r_trend.status_code, 200)
-        self.assertEqual(r_trend.json(), get_trend('台北車站', 'weekday'))
-
-        r_cal = self.client.get('/api/v1/od/calendar', params={'month': '2026-09', 'name': '台北車站'})
-        self.assertEqual(r_cal.status_code, 200)
-        self.assertEqual(r_cal.json(), get_calendar('2026-09', '台北車站'))
-
-        r_rel = self.client.get('/api/v1/od/relation-hours', params={'origin': '台北車站', 'destination': '市政府', 'date': '2026-09-15'})
-        self.assertEqual(r_rel.status_code, 200)
-        self.assertEqual(r_rel.json(), get_relation_hours('台北車站', '市政府', '2026-09-15'))
+        month, station, day = '2026-09', '台北車站', '2026-09-15'
+        cases = [
+            ('availability', {}, get_availability, ()),
+            ('catalog', {}, get_catalog, ()),
+            ('station-info', {'name': station, 'period': month}, get_station_info, (station, month)),
+            ('network', {'period': month, 'days': 'weekday', 'start': 7, 'end': 10},
+             get_network, (month, None, 'weekday', 7, 10, False)),
+            ('trend', {'name': station, 'days': 'weekday'}, get_trend, (station, 'weekday')),
+            ('calendar', {'month': month, 'name': station}, get_calendar, (month, station)),
+            ('relation-hours', {'origin': station, 'destination': '市政府', 'date': day},
+             get_relation_hours, (station, '市政府', day)),
+        ]
+        for endpoint, params, expected, args in cases:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(f'/api/v1/od/{endpoint}', params=params)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), expected(*args))
 
     def test_destination_coverage_is_explicit_for_station_and_network(self):
         params = {'period': '2026-09', 'compare': '2022-09', 'days': 'weekday', 'start': 7, 'end': 10}
@@ -145,6 +151,15 @@ class RealDatabaseContract(unittest.TestCase):
         self.assertIs(rows['幸福']['exitCovered'], False)
         self.assertIs(rows['幸福']['compareExitCovered'], True)
         self.assertIs(rows['台北車站']['exitCovered'], True)
+
+    def test_network_represents_six_metro_lines_without_airport_stations(self):
+        response = self.client.get('/api/v1/od/network', params={
+            'period': '2026-09', 'days': 'weekday', 'start': 7, 'end': 10,
+        })
+        self.assertEqual(response.status_code, 200)
+        stations = {row['station'] for row in response.json()['stations']}
+        self.assertTrue({'南港展覽館', '動物園', '松山', '淡水', '迴龍', '幸福'} <= stations)
+        self.assertTrue({'機場第一航廈', '機場第二航廈', '環北'}.isdisjoint(stations))
 
     def test_group_flow_matches_station_pairs_and_discloses_missing_coverage(self):
         query = [('period', '2026-09'), ('compare', '2022-09'), ('days', 'weekday'),

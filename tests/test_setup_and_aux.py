@@ -1,6 +1,7 @@
 """自動化建庫（setup.py）與輔助更新（update_auxiliary.py）單元測試。"""
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import sys
 import unittest
 from unittest.mock import MagicMock, patch
@@ -66,6 +67,72 @@ class AuxiliaryYearsTests(unittest.TestCase):
             mock_date.today.return_value = date(2026, 11, 21)
             self.assertEqual(update_auxiliary.target_holiday_years(), [2026, 2027])
         self.assertEqual(update_auxiliary.target_holiday_years(2028), [2028])
+
+    def test_auxiliary_run_writes_both_holiday_years_before_one_rebuild(self):
+        def fetch(url, *, timeout):
+            year = next(year for year in ('2026', '2027') if year in url)
+            first_day = date(int(year), 1, 1)
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps([
+                {'date': (first_day + timedelta(days=offset)).strftime('%Y%m%d'), 'isHoliday': offset == 0}
+                for offset in range(365)
+            ]).encode()
+            return response
+
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            def check_written_calendars(*_args, **_kwargs):
+                for year in (2026, 2027):
+                    calendar = json.loads((root / 'tools' / 'holidays' / f'{year}.json').read_text(encoding='utf-8'))
+                    self.assertEqual(calendar[0]['date'], f'{year}-01-01')
+
+            with patch.object(update_auxiliary, 'ROOT', root), \
+                    patch.object(update_auxiliary, 'date') as current_date, \
+                    patch.object(sys, 'argv', ['update_auxiliary.py', '--skip-population', '--skip-station-info']), \
+                    patch.dict(os.environ, {'EXITPULSE_UPDATE_METRO_MAP': '0'}), \
+                    patch.object(update_auxiliary.urllib.request, 'urlopen', side_effect=fetch), \
+                    patch.object(update_auxiliary.subprocess, 'run', side_effect=check_written_calendars) as rebuild:
+                current_date.today.return_value = date(2026, 11, 21)
+                update_auxiliary.main()
+                rebuild.assert_called_once_with([sys.executable, '-u', 'tools/build_ref.py'], cwd=root, check=True)
+
+    def test_unavailable_holiday_source_keeps_existing_data_and_alerts(self):
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            existing = root / 'tools' / 'holidays' / '2026.json'
+            existing.parent.mkdir(parents=True)
+            existing.write_text('[{"date":"2026-01-01","isHoliday":true}]', encoding='utf-8')
+            before = existing.read_bytes()
+            with patch.object(update_auxiliary, 'ROOT', root), \
+                    patch.object(update_auxiliary, 'date') as current_date, \
+                    patch.object(sys, 'argv', ['update_auxiliary.py', '--skip-population', '--skip-station-info']), \
+                    patch.dict(os.environ, {'EXITPULSE_UPDATE_METRO_MAP': '0'}), \
+                    patch.object(update_auxiliary.urllib.request, 'urlopen', side_effect=OSError('offline')), \
+                    patch.object(update_auxiliary, 'send_alert') as alert, \
+                    patch.object(update_auxiliary.subprocess, 'run') as rebuild:
+                current_date.today.return_value = date(2026, 11, 21)
+                update_auxiliary.main()
+                alert.assert_called_once_with('ExitPulse 輔助資料更新失敗', '未更新：2027 年假日曆')
+                rebuild.assert_not_called()
+            self.assertEqual(existing.read_bytes(), before)
+            self.assertFalse(existing.with_name('2027.json').exists())
+
+    def test_unavailable_population_source_keeps_cache_and_alerts(self):
+        with TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            existing = root / 'data' / 'district-pop.json'
+            existing.parent.mkdir(parents=True)
+            existing.write_text('{"臺北市中正區":{"population":100}}', encoding='utf-8')
+            before = existing.read_bytes()
+            with patch.object(update_auxiliary, 'ROOT', root), \
+                    patch.object(sys, 'argv', ['update_auxiliary.py', '--year', '2026', '--skip-station-info']), \
+                    patch.dict(os.environ, {'EXITPULSE_UPDATE_METRO_MAP': '0'}), \
+                    patch.object(update_auxiliary, 'update_holiday', return_value=False), \
+                    patch.object(update_auxiliary.urllib.request, 'urlopen', side_effect=OSError('offline')), \
+                    patch.object(update_auxiliary, 'send_alert') as alert:
+                update_auxiliary.main()
+            self.assertEqual(existing.read_bytes(), before)
+            alert.assert_called_once_with('ExitPulse 輔助資料更新失敗', '未更新：行政區人口')
 
 
 class NotifyTests(unittest.TestCase):

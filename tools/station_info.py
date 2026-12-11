@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from psycopg.types.json import Jsonb
 
-from od_postgres import database, open_reference, search_schema, write_schema
+from od_postgres import database, lock_schema, open_reference, search_schema, table_exists, write_schema
 from query_od import canonical
 from station_hubs_wikidata import wikidata_hubs
 from station_hospitals_ntpc import approx_meters, new_taipei_hospitals
@@ -494,11 +494,20 @@ def rebuild():
             'hubs': hubs.get(name, []), 'districtPop': dist_info, 'catchmentPop': catchment_info,
             'story': story_obj,
         })))
+    publish_station_info(records)
+    print(f'{len(records)} stations, {len(attractions)} stations with attractions, {sum(map(len, exits.values()))} entrances')
+
+
+def publish_station_info(records):
     with database() as db:
+        lock_schema(db, SCHEMA)
+        table = f'{SCHEMA}.stations'
+        before = db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0] if table_exists(db, table) else 0
+        if len(records) < int(before * 0.85):
+            raise RuntimeError(f'車站資訊筆數異常下降（{before} -> {len(records)}），已保留原資料。')
         write_schema(db, SCHEMA)
         db.execute('CREATE TABLE stations (name text PRIMARY KEY, payload jsonb NOT NULL)')
         db.cursor().executemany('INSERT INTO stations VALUES (%s, %s)', records)
-    print(f'{len(records)} stations, {len(attractions)} stations with attractions, {sum(map(len, exits.values()))} entrances')
 
 
 LINE_TITLES = {'BL': '板南線', 'BR': '文湖線', 'G': '松山新店線', 'R': '淡水信義線', 'O': '中和新蘆線', 'Y': '環狀線'}

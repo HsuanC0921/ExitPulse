@@ -1,10 +1,10 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { autoRetry } from './auto-retry';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, shareReplay, switchMap, timer, type Observable, type Subscription } from 'rxjs';
 import {
-  DAY_LABELS, NETWORK_EVENTS, maskUncoveredExits, matchingEvents, amount, baselineIndex2017, distanceBands, stationRole, unusualDays, change, classifyStationPersonality, computeStationMetrics, dayName, diff, exploreErrorMessage, growth, hourlySvgPoints, isExitUncovered, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine,
+  DAY_LABELS, NETWORK_EVENTS, maskUncoveredExits, matchingEvents, amount, baselineIndex2017, distanceBands, stationRole, unusualDays, change, classifyStationPersonality, computeStationMetrics, dayName, diff, exploreErrorMessage, growth, hourlySvgPoints, isExitUncovered, networkNetInflow, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine,
   type CalendarAnswer, type CatalogAnswer, type DayType, type LeadersAnswer, type MatrixAnswer, type NetworkAnswer, type NetworkSort, type NetworkTableColumn,
   type Relation, type RelationSort, type RelationTableColumn, type StationAnswer, type TableSortDir, type TrendAnswer,
 } from './explore-model';
@@ -66,7 +66,7 @@ function hourRangesText(hours: readonly number[] | undefined): string {
 }
 
 @Component({
-  selector: 'app-explore', imports: [DecimalPipe, Hint, MonthCalendar, OdMatrix, AnimatedCount, RankChart, ExploreCoverage], templateUrl: './explore.html', styleUrls: ['./explore.css', './explore-wide.css', './rank-link.css'],
+  selector: 'app-explore', imports: [DecimalPipe, NgTemplateOutlet, Hint, MonthCalendar, OdMatrix, AnimatedCount, RankChart, ExploreCoverage], templateUrl: './explore.html', styleUrls: ['./explore.css', './rank-link.css'],
   changeDetection: ChangeDetectionStrategy.OnPush, encapsulation: ViewEncapsulation.None,
 })
 export class Explore implements OnDestroy {
@@ -94,14 +94,9 @@ export class Explore implements OnDestroy {
   readonly dayLabels = DAY_LABELS;
   readonly dayTypes: DayType[] = ['weekday', 'workday', 'weekend', 'all'];
   readonly signed = signed;
+  readonly networkNetInflow = networkNetInflow;
   readonly dayName = dayName;
   readonly min = Math.min;
-  readonly dualHourPoints = computed(() => {
-    const a = this.stationAnswer();
-    if (!a) return null;
-    const peak = Math.max(1, ...a.hourly.entries.map(v => v ?? 0), ...a.hourly.exits.map(v => v ?? 0));
-    return { entries: hourlySvgPoints(a.hourly.entries, peak), exits: hourlySvgPoints(a.hourly.exits, peak) };
-  });
 
   // Query
   readonly station = signal('台北車站');
@@ -155,18 +150,6 @@ export class Explore implements OnDestroy {
   readonly toolsOpen = signal(false);
   private readonly pendingSearchFocus = signal(false);
   readonly hourTableOpen = signal(false);
-  readonly wideView = signal(false);
-  private wideOpener: HTMLElement | null = null;
-  setWideView(open: boolean) {
-    if (open) {
-      this.wideOpener = document.activeElement as HTMLElement | null;
-      this.wideView.set(true);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('.wide-close')?.focus());
-    } else {
-      this.wideView.set(false);
-      requestAnimationFrame(() => this.wideOpener?.focus());
-    }
-  }
   stationMissingLabel(station: string, targetPeriod: string | null = this.period()): string {
     const first = this.availability()?.[station]?.firstDate;
     if (!first || !targetPeriod) return '無紀錄';
@@ -182,7 +165,7 @@ export class Explore implements OnDestroy {
     if (!a) return null;
     const isNet = this.networkMetric() === 'net';
     const largest = this.activeHour() != null ? (isNet ? 15000 : 30000) : Math.max(1, ...a.stations.map(r => isNet
-      ? ((r.exitCovered === false || r.entries == null || r.exits == null) ? 0 : Math.abs(r.exits - r.entries))
+      ? Math.abs(networkNetInflow(r) ?? 0)
       : (r.entries ?? 0)));
     const value = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(v => v <= largest * .6).pop();
     return value ? { value: formatDailyTrips(value), size: Math.round(stationRadius(value, largest) * 2) } : null;
@@ -698,10 +681,14 @@ export class Explore implements OnDestroy {
     const g = growth(a.entries, a.compareEntries);
     const partial = this.unit() === 'month' && this.firstDate().slice(0, 7) === a.period.spec && this.firstDate().slice(8) > '01'
       ? `（通車當月，僅含 ${+this.firstDate().slice(8)} 日起部分天數）` : '';
-    const head = `${a.station}${frequency}約 ${Math.round(a.entries ?? 0).toLocaleString('zh-TW')} 人進站、${Math.round(a.exits ?? 0).toLocaleString('zh-TW')} 人出站${partial}`;
+    const entries = a.entries == null ? '進站無紀錄' : `約 ${Math.round(a.entries).toLocaleString('zh-TW')} 人進站`;
+    const exits = this.exitGap() ? '出站資料不足'
+      : a.exits == null ? '出站無紀錄' : `${Math.round(a.exits).toLocaleString('zh-TW')} 人出站`;
+    const head = `${a.station}${frequency}${entries}、${exits}${partial}`;
     if (!c) return head + '。';
     if (a.comparePresent === false) return `${head}。${c} 這站還沒有旅次紀錄。`;
-    return `${head}，進站比${c}${(g ?? 0) >= 0 ? '多' : '少'} ${Math.abs(g ?? 0).toFixed(1)}%。`;
+    if (g == null) return `${head}。${c} 無法比較進站成長率。`;
+    return `${head}，進站比${c}${g >= 0 ? '多' : '少'} ${Math.abs(g).toFixed(1)}%。`;
   });
 
   private readonly http = inject(HttpClient);
@@ -916,35 +903,30 @@ export class Explore implements OnDestroy {
     const id = ++this.benchSerial;
     const key = [params['period'], params['compare'] ?? '', params['days'], params['start'], params['end']].join('|');
     const hit = this.networkBenchCache.get(key);
-    if (hit) { if (id === this.benchSerial) this.networkBench.set(hit); return; }
+    if (hit) { this.networkBench.set(hit); return; }
     const netParams: Record<string, string> = { period: params['period'], days: params['days'], start: params['start'], end: params['end'] };
     if (params['compare']) netParams['compare'] = params['compare'];
-    try {
+    const load = async () => {
       const n = await firstValueFrom(this.http.get<NetworkAnswer>('/api/v1/od/network', { params: netParams }));
       const val = { total: n.total, compareTotal: n.compareTotal };
       this.networkBenchCache.set(key, val);
       if (id === this.benchSerial) this.networkBench.set(val);
+    };
+    try {
+      await load();
     } catch {
       await new Promise(resolve => setTimeout(resolve, 2500));
       if (id !== this.benchSerial) return;
       try {
-        const n = await firstValueFrom(this.http.get<NetworkAnswer>('/api/v1/od/network', { params: netParams }));
-        const val = { total: n.total, compareTotal: n.compareTotal };
-        this.networkBenchCache.set(key, val);
-        if (id === this.benchSerial) this.networkBench.set(val);
+        await load();
       } catch { /* secondary benchmark unavailable after retry */ }
     }
   }
 
-  private sideSerial = 0;
   private sideSub?: Subscription;
-  private trendSerial = 0;
   private trendSub?: Subscription;
-  private matrixSerial = 0;
   private matrixSub?: Subscription;
-  private leadersSerial = 0;
   private leadersSub?: Subscription;
-  private peerSerial = 0;
   private peerSub?: Subscription;
 
   private subscribeQuery<T>(
@@ -962,7 +944,6 @@ export class Explore implements OnDestroy {
   }
 
   private loadSide(station: string, month: string) {
-    const id = ++this.sideSerial;
     this.calendarLoading.set(true); this.calendarFailure.set(false);
     this.calendar.set(null);
     const params: Record<string, string> = { month };
@@ -970,14 +951,13 @@ export class Explore implements OnDestroy {
     this.subscribeQuery(
       'sideSub',
       this.http.get<CalendarAnswer>('/api/v1/od/calendar', { params }),
-      c => { if (id === this.sideSerial) this.calendar.set(c); },
-      () => { if (id === this.sideSerial) { this.calendar.set(null); this.calendarFailure.set(true); } },
-      () => { if (id === this.sideSerial) this.calendarLoading.set(false); },
+      c => this.calendar.set(c),
+      () => this.calendarFailure.set(true),
+      () => this.calendarLoading.set(false),
     );
   }
 
   private loadTrend(station: string, days: DayType) {
-    const id = ++this.trendSerial;
     this.trendLoading.set(true); this.trendFailure.set(false);
     this.trend.set(null);
     const params: Record<string, string> = { days };
@@ -985,9 +965,9 @@ export class Explore implements OnDestroy {
     this.subscribeQuery(
       'trendSub',
       this.http.get<TrendAnswer>('/api/v1/od/trend', { params }),
-      t => { if (id === this.trendSerial) this.trend.set(t); },
-      () => { if (id === this.trendSerial) { this.trend.set(null); this.trendFailure.set(true); } },
-      () => { if (id === this.trendSerial) this.trendLoading.set(false); },
+      t => this.trend.set(t),
+      () => this.trendFailure.set(true),
+      () => this.trendLoading.set(false),
     );
   }
 
@@ -1003,38 +983,35 @@ export class Explore implements OnDestroy {
   }
 
   private loadMatrix(params: Record<string, string>) {
-    const id = ++this.matrixSerial;
     this.matrixLoading.set(true); this.matrixFailure.set(false);
     this.subscribeQuery(
       'matrixSub',
       this.http.get<MatrixAnswer>('/api/v1/od/matrix', { params }),
-      m => { if (id === this.matrixSerial) this.matrix.set(m); },
-      () => { if (id === this.matrixSerial) { this.matrix.set(null); this.matrixFailure.set(true); } },
-      () => { if (id === this.matrixSerial) this.matrixLoading.set(false); },
+      m => this.matrix.set(m),
+      () => { this.matrix.set(null); this.matrixFailure.set(true); },
+      () => this.matrixLoading.set(false),
     );
   }
 
   private loadLeaders(params: Record<string, string>) {
-    const id = ++this.leadersSerial;
     this.leadersLoading.set(true); this.leadersFailure.set(false);
     this.subscribeQuery(
       'leadersSub',
       this.http.get<LeadersAnswer>('/api/v1/od/leaders', { params }),
-      l => { if (id === this.leadersSerial) this.leaders.set(l); },
-      () => { if (id === this.leadersSerial) { this.leaders.set(null); this.leadersFailure.set(true); } },
-      () => { if (id === this.leadersSerial) this.leadersLoading.set(false); },
+      l => this.leaders.set(l),
+      () => { this.leaders.set(null); this.leadersFailure.set(true); },
+      () => this.leadersLoading.set(false),
     );
   }
 
   private loadPeer(params: Record<string, string>) {
-    const id = ++this.peerSerial;
     this.peerLoading.set(true);
     this.subscribeQuery(
       'peerSub',
       this.http.get<StationAnswer>('/api/v1/od/station', { params }),
-      a => { if (id === this.peerSerial) this.peerAnswer.set(a); },
-      () => { if (id === this.peerSerial) this.peerAnswer.set(null); },
-      () => { if (id === this.peerSerial) this.peerLoading.set(false); },
+      a => this.peerAnswer.set(a),
+      () => this.peerAnswer.set(null),
+      () => this.peerLoading.set(false),
     );
   }
 
@@ -1071,6 +1048,10 @@ export class Explore implements OnDestroy {
   sortNetworkCol(col: NetworkTableColumn) {
     if (this.netTableCol() === col) this.tableDir.set(this.tableDir() === 'desc' ? 'asc' : 'desc');
     else { this.netTableCol.set(col); this.tableDir.set(col === 'station' ? 'asc' : 'desc'); }
+  }
+  tableAriaSort(active: boolean) {
+    if (!active) return null;
+    return this.tableDir() === 'asc' ? 'ascending' : 'descending';
   }
   focusTableStation(name: string) {
     this.rankPreview.set(null);
@@ -1263,6 +1244,7 @@ export class Explore implements OnDestroy {
     if (scope !== 'trend' && (this.loading() || this.failure() || this.unrecorded() || this.sameAsCompare())) return;
     const ans = this.stationAnswer() ?? this.networkAnswer();
     const cmp = !!this.comparePeriod();
+    const roundTrip = (value: number | null) => value == null ? null : Math.round(value * 10) / 10;
     const formatHours = (hours: number[] | undefined) => hours?.length
       ? hours.map(hour => `${String(hour).padStart(2, '0')}:00`).join(' ')
       : hours ? '無紀錄' : '';
@@ -1296,14 +1278,12 @@ export class Explore implements OnDestroy {
       rows = Array.from({ length: 24 }, (_, h) => {
         const ent = a.hourly.entries[h] ?? null;
         const ex = a.hourly.exits[h] ?? null;
-        const net = ent != null && ex != null ? Math.round((ent - ex) * 10) / 10 : null;
+        const net = roundTrip(change(ent, ex));
         const cEnt = a.hourly.compareEntries?.[h] ?? null;
         const cEx = a.hourly.compareExits?.[h] ?? null;
-        const d = change(ent, cEnt);
-        const g = growth(ent, cEnt);
         const inBand = h >= selStart && h < selEnd ? '是' : '否';
         return [h, `${String(h).padStart(2, '0')}:00-${String(h + 1).padStart(2, '0')}:00`, inBand, ent, ex, net,
-          ...(cmp ? [cEnt, cEx, d != null ? Math.round(d * 10) / 10 : null, g != null ? Math.round(g * 10) / 10 : null] : [])];
+          ...(cmp ? [cEnt, cEx, roundTrip(change(ent, cEnt)), roundTrip(growth(ent, cEnt))] : [])];
       });
     } else if (scope === 'trend') {
       const t = this.trend();
@@ -1318,28 +1298,19 @@ export class Explore implements OnDestroy {
       rows = t.months.map(m => {
         const prevYear = `${+m.month.slice(0, 4) - 1}${m.month.slice(4)}`;
         const prev = byMonth.get(prevYear)?.entries ?? null;
-        const yoy = growth(m.entries, prev);
         const base = baseByMm.get(m.month.slice(5)) ?? null;
         const idx = m.entries != null && base != null && base > 0 ? Math.round((m.entries / base) * 1000) / 10 : null;
-        const net = m.entries != null && m.exits != null ? Math.round((m.entries - m.exits) * 10) / 10 : null;
-        return [m.month, m.days, m.entries, m.exits, net, yoy != null ? Math.round(yoy * 10) / 10 : null, idx];
+        return [m.month, m.days, m.entries, m.exits, roundTrip(change(m.entries, m.exits)), roundTrip(growth(m.entries, prev)), idx];
       });
     } else if (this.mode() === 'station') {
       const dirLabel = this.direction() === 'outbound' ? '本站出發' : '往本站';
       head = ['車站', '方向', '日均人次', '占比（%）', ...(cmp ? ['對照日均人次', '對照占比（%）', '日均增減', '成長率（%）'] : [])];
-      rows = this.relations().map(r => {
-        const d = change(r.daily, r.compareDaily);
-        const g = growth(r.daily, r.compareDaily);
-        return [r.station, dirLabel, r.daily, r.share, ...(cmp ? [r.compareDaily, r.compareShare, d != null ? Math.round(d * 10) / 10 : null, g != null ? Math.round(g * 10) / 10 : null] : [])];
-      });
+      rows = this.relations().map(r => [r.station, dirLabel, r.daily, r.share,
+        ...(cmp ? [r.compareDaily, r.compareShare, roundTrip(change(r.daily, r.compareDaily)), roundTrip(growth(r.daily, r.compareDaily))] : [])]);
     } else {
       head = ['車站', '日均進站', '日均出站', '淨流量（進－出）', ...(cmp ? ['對照日均進站', '對照日均出站', '進站增減', '進站成長率（%）'] : [])];
-      rows = this.networkRows().map(r => {
-        const net = r.entries != null && r.exits != null ? Math.round((r.entries - r.exits) * 10) / 10 : null;
-        const d = change(r.entries, r.compareEntries);
-        const g = growth(r.entries, r.compareEntries);
-        return [r.station, r.entries, r.exits, net, ...(cmp ? [r.compareEntries, r.compareExits, d != null ? Math.round(d * 10) / 10 : null, g != null ? Math.round(g * 10) / 10 : null] : [])];
-      });
+      rows = this.networkRows().map(r => [r.station, r.entries, r.exits, roundTrip(change(r.entries, r.exits)),
+        ...(cmp ? [r.compareEntries, r.compareExits, roundTrip(change(r.entries, r.compareEntries)), roundTrip(growth(r.entries, r.compareEntries))] : [])]);
     }
     const name = this.mode() === 'station' ? `${this.station()}-${scope === 'list' ? this.direction() : scope}` : `network-${scope}`;
     const suffix = scope === 'trend' ? 'trend' : `${this.period()}${this.comparePeriod() ? '-vs-' + this.comparePeriod() : ''}`;
@@ -1382,8 +1353,7 @@ export class Explore implements OnDestroy {
       const metric = this.networkMetric();
       const rows = this.networkRows().filter(r => r.entries != null);
       const sorted = [...rows].sort((x, y) => metric === 'net'
-        ? Math.abs((y.exitCovered !== false && y.exits != null ? y.exits - (y.entries ?? 0) : 0))
-          - Math.abs((x.exitCovered !== false && x.exits != null ? x.exits - (x.entries ?? 0) : 0))
+        ? Math.abs(networkNetInflow(y) ?? 0) - Math.abs(networkNetInflow(x) ?? 0)
         : (y.entries ?? 0) - (x.entries ?? 0));
       res = await exportNetworkCard({
         metric,
@@ -1395,7 +1365,7 @@ export class Explore implements OnDestroy {
         stationCount: rows.length,
         topStations: sorted.slice(0, 5).map(r => ({
           station: r.station,
-          value: metric === 'net' ? (r.exitCovered !== false && r.exits != null ? r.exits - (r.entries ?? 0) : null) : r.entries,
+          value: metric === 'net' ? networkNetInflow(r) : r.entries,
           color: this.linesOf()(r.station)[0]?.color,
         })),
       });
@@ -1441,14 +1411,13 @@ export class Explore implements OnDestroy {
     if (!a) return { arcs: [], circles: [], focus: null };
     const rows = this.networkRows(), focus = this.focusedStation();
     if (this.networkMetric() === 'net') {
-      const netOf = (r: (typeof rows)[number]) => (r.exitCovered === false || r.entries == null || r.exits == null) ? null : r.exits - r.entries;
-      const largest = this.activeHour() != null ? 15000 : Math.max(1, ...rows.map(r => Math.abs(netOf(r) ?? 0)));
-      const top = new Set([...rows].map(r => ({ station: r.station, abs: Math.abs(netOf(r) ?? 0), has: netOf(r) != null }))
-        .filter(r => r.has && r.abs > 0).sort((x, y) => y.abs - x.abs).slice(0, 10).map(r => r.station));
+      const largest = this.activeHour() != null ? 15000 : Math.max(1, ...rows.map(r => Math.abs(networkNetInflow(r) ?? 0)));
+      const top = new Set(rows.map(r => ({ station: r.station, abs: Math.abs(networkNetInflow(r) ?? 0) }))
+        .filter(r => r.abs > 0).sort((x, y) => y.abs - x.abs).slice(0, 10).map(r => r.station));
       return {
         arcs: [],
         circles: rows.map(r => {
-          const net = netOf(r);
+          const net = networkNetInflow(r);
           const absNet = net == null ? 0 : Math.abs(net);
           const signedNet = net != null && net !== 0 ? `${net > 0 ? '+' : '−'}${formatDailyTrips(absNet)}` : '';
           return {
