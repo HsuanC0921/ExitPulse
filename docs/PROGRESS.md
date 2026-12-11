@@ -3,8 +3,8 @@
 ## 2026-12-11 驗收證據補強
 
 - 補上 PostgreSQL 交易隔離、時段涵蓋和反轉門檻測試。瀏覽器另驗證互搭表缺涵蓋、全線指標期間、趨勢與榜單、底圖故障復原、初次離線、查詢重試及跨瀏覽器收藏移轉。
-- 修正錯誤及重試狀態列高度不一致，移除互搭表重複的型別包裝。驗收表目前 56 項已驗、5 項部分驗證。剩餘項目是窄螢幕切期後的地圖視角、每種排行條件的地圖結果、各輔助來源及實際通知、GitHub Actions 與歷史出口圖釘。
-- 本機 PostgreSQL 後端 116 項、前端單元 62 項、正式建置及 Chrome E2E 13 項通過。OpenSpec strict 通過 6 份主規格，archived 通過 4 項。正式 `tools/smoke.py` 13 項通過，資料涵蓋 118 個月份。GitHub Actions 尚未驗證。
+- 修正錯誤及重試狀態列高度不一致，移除互搭表重複的型別包裝。驗收表目前 57 項已驗、4 項部分驗證。剩餘項目是窄螢幕切期後的地圖視角、每種排行條件的地圖結果、部分輔助來源及實際通知、歷史出口圖釘。
+- 本機 PostgreSQL 後端 116 項、前端單元 62 項、正式建置及 Chrome E2E 13 項通過。OpenSpec strict 通過 6 份主規格，archived 通過 4 項。正式 `tools/smoke.py` 13 項通過，資料涵蓋 118 個月份。GitHub Actions run `48726588274` 的 strict、archived、前後端測試、建置及安全掃描均通過。
 - VPS 唯讀角色檢查結果為 `exitpulse_api`，`rolsuper`、`rolcreaterole`、`rolcreatedb` 均為 false，已確認不能寫入業務資料表。Compose 現在也設定 `EXITPULSE_DATABASE_URL`。公開 `/ready`、月份清單及 `2026-09` 全線查詢均回 HTTP 200。
 
 ## 2026-12-11 本機修正與驗收

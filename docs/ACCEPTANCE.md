@@ -1,11 +1,11 @@
 # OpenSpec 驗收追溯
 
-逐條核對 6 份主規格的 61 個情境。其中 56 項有對應驗收證據，5 項只完成部分驗證。每列指向實作、可重跑測試或既有紀錄。「部分」列出仍缺的驗收。
+逐條核對 6 份主規格的 61 個情境。其中 57 項有對應驗收證據，4 項只完成部分驗證。每列指向實作、可重跑測試或既有紀錄。「部分」列出仍缺的驗收。
 
 ## 本機範圍
 
 - PostgreSQL 目錄包含 `2020-01`、`2022-09`、`2025-02`、`2025-10`、`2026-09`。真實資料合約主要使用 `2022-09` 與 `2026-09`。
-- 本機 PostgreSQL 後端 116 項、前端單元 62 項及正式建置通過。Chrome E2E 13 項涵蓋桌機、390px 及 320px 手機模擬，標準桌機流程沒有 Console 或頁面錯誤。實體手機、螢幕閱讀器與 GitHub Actions 尚未驗證。
+- 本機 PostgreSQL 後端 116 項、前端單元 62 項及正式建置通過。Chrome E2E 13 項涵蓋桌機、390px 及 320px 手機模擬，標準桌機流程沒有 Console 或頁面錯誤。GitHub Actions 已通過。實體手機及螢幕閱讀器尚未驗證。
 - 正式環境的 `tools/smoke.py` 13 項通過，資料有 118 個月份。本機完整歷年 smoke 需要 `2025-09`，趨勢資料也需達 60 個月。
 
 後端以本機 PostgreSQL 連線執行 `python -m unittest discover -s tests`。前端執行 `npm --prefix apps/web test` 與 `npm --prefix apps/web run build`。瀏覽器測試使用 `EXITPULSE_BASE_URL=http://127.0.0.1:4200` 執行 `npm --prefix apps/web run test:e2e`，由前端開發代理轉送本機 5011 的 API。執行環境以 `NODE_PATH` 指向既有的 Playwright 套件，`PLAYWRIGHT_CHROME_EXE` 指向本機 Chrome。結果見 [進度紀錄](PROGRESS.md)。
@@ -91,7 +91,7 @@
 | [同一次排程檢查兩年假日曆](../openspec/specs/security-and-ops/spec.md#L61) | [update_auxiliary.py](../tools/update_auxiliary.py)（[main](../tools/update_auxiliary.py#L136)）、[exitpulse-aux.timer](../deploy/systemd/exitpulse-aux.timer) | [test_setup_and_aux.py](../tests/test_setup_and_aux.py)（[`test_auxiliary_run_writes_both_holiday_years_before_one_rebuild`](../tests/test_setup_and_aux.py#L71)） | 已驗。以暫存目錄實寫兩年資料，核對只重建一次。 |
 | [驗收後端資料行為](../openspec/specs/security-and-ops/spec.md#L69) | [ci.yml](../.github/workflows/ci.yml)、[test_api_db.py](../tests/test_api_db.py) | [test_api_db.py](../tests/test_api_db.py)、[test_query_od.py](../tests/test_query_od.py) | 已驗。本輪使用本機 PostgreSQL 執行整套後端，無資料庫略過。 |
 | [驗收端到端發布行為](../openspec/specs/security-and-ops/spec.md#L73) | [release.yml](../.github/workflows/release.yml)、[smoke.py](../tools/smoke.py)、[package.json](../apps/web/package.json) | [tools/smoke.py](../tools/smoke.py)、[ux-smoke.mjs](../apps/web/e2e/ux-smoke.mjs)、[PROGRESS.md](../docs/PROGRESS.md) | 已驗。正式 API 及網頁的 `tools/smoke.py` 13 項通過；本機前端單元、正式建置及 Chrome E2E 也通過。 |
-| [CI 先驗證 OpenSpec](../openspec/specs/security-and-ops/spec.md#L77) | [ci.yml](../.github/workflows/ci.yml)、[spec.md](../openspec/specs/security-and-ops/spec.md) | [tasks.md](../openspec/changes/archive/2026-12-11-require-openspec-verification/tasks.md) | 部分。保留 CI 相依的本機解析證據並重跑兩項 CLI，未執行 GitHub Actions。 |
+| [CI 先驗證 OpenSpec](../openspec/specs/security-and-ops/spec.md#L77) | [ci.yml](../.github/workflows/ci.yml)、[spec.md](../openspec/specs/security-and-ops/spec.md) | [tasks.md](../openspec/changes/archive/2026-12-11-require-openspec-verification/tasks.md)、[GitHub Actions run 48726588274](https://github.com/HsuanC0921/ExitPulse/actions/runs/48726588274) | 已驗。CI 先通過 strict 與 archived，再通過前後端測試、建置及安全掃描。 |
 
 ## 車站與周邊資訊
 
