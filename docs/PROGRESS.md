@@ -10,6 +10,7 @@
 - Node 子程序模擬 Overpass 回 `502`，既有路網 GeoJSON 保持不變；更新流程也會呼叫告警。車站周邊的 Overpass 查詢失敗時，系統沿用本機快取。
 - 修正 `update-all.sh` 的失敗通知。原本的 `exec` 會取代 shell，`ERR` trap 也不會傳入 `run_py`。現在移除 `exec` 並啟用 trap 繼承；隔離 Bash 測試確認更新失敗會呼叫 `tools/notify.py`。
 - 本機 PostgreSQL 後端 121 項、前端單元 62 項測試通過，正式建置也完成。OpenSpec strict 通過 6 份主規格，archived 通過 4 項。
+- GitHub Release workflow 已發布 `v1.5.3`，安全掃描、OpenSpec、前後端測試、建置和 VPS 部署均通過。部署後，VPS 的 `/ready` 回 `{"status":"ready"}`。`/api/v1/od/months` 列出 118 個月份，範圍為 `2017-01` 至 `2026-10`。
 - 本機缺 `2025-09`，只有 5 個月份，未達 `tools/smoke.py` 的 60 個月門檻。實體手機、螢幕閱讀器和正式通知投遞尚未驗證。
 
 ## 2026-12-11 驗收證據補強
