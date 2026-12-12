@@ -71,6 +71,14 @@ try {
   assert.ok(positions[0] > 0 && Math.abs(positions.at(-1)) < .1);
   assert.ok(positions.every((x, i) => !i || x <= positions[i - 1] + .01), 'Tab marker reversed direction');
   console.log('PASS desktop tab indicator travels directly to its destination');
+  await page.goto(base + '/?b=2022-09&c=2026-09&h=7-10&w=0&t=all&m=20&s=share');
+  await page.locator('.ranking li button').first().click();
+  await page.locator('app-pair-detail .plate').first().waitFor();
+  await seen(page, 'card-rise');
+  assert.ok(!await page.evaluate(() => window.motionLog.some(name => name.includes('view-transition'))),
+    'The panel must not crossfade a snapshot of the map');
+  await page.keyboard.press('Escape');
+  await page.locator('app-pair-detail .plate').first().waitFor({ state: 'hidden' });
   const more = page.locator('.more-menu > summary');
   await more.click();
   await seen(page, 'surface-pop');
@@ -89,7 +97,19 @@ try {
   await phone.evaluate(() => { window.motionLog = []; });
   for (const i of [2, 0, 1]) await tabs.nth(i).tap();
   await phone.waitForSelector('main[data-mobile-page="list"]');
-  await seen(phone, 'transform');
+  const scales = await tabs.nth(1).evaluate(async button => {
+    const marker = button.getAnimations({ subtree: true }).find(a => a.transitionProperty === 'scale');
+    if (!marker) throw new Error('Missing mobile navigation indicator');
+    marker.pause();
+    const duration = marker.effect.getTiming().duration;
+    const samples = Array.from({ length: 21 }, (_, i) => {
+      marker.currentTime = duration * i / 20;
+      return parseFloat(getComputedStyle(button, '::before').scale);
+    });
+    marker.finish();
+    return samples;
+  });
+  assert.ok(scales.every((x, i) => x <= 1 && (!i || x >= scales[i - 1])), 'Mobile indicator bounced');
   await phone.emulateMedia({ reducedMotion: 'reduce' });
   await noMotion(phone);
   await tabs.first().tap();

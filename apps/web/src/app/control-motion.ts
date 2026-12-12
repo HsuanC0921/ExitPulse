@@ -21,7 +21,7 @@ export function moveControls(host: Element, selector: string, injector: Injector
         });
       if (!moves.length) return;
       const tokens = getComputedStyle(document.documentElement);
-      const duration = parseFloat(tokens.getPropertyValue('--dur-spatial-fast'));
+      const duration = parseFloat(tokens.getPropertyValue('--dur-mid'));
       const easing = tokens.getPropertyValue('--ease-spatial-fast').trim();
       for (const { control, x, y } of moves) {
         if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;

@@ -2294,24 +2294,6 @@ export class Radar implements OnDestroy {
     }
   }
 
-  private transition(update: () => void, after?: () => void) {
-    const run = () => {
-      update();
-      if (after) afterNextRender(after, { injector: this.injector });
-    };
-    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => unknown };
-    if (this.reducedMotion || !doc.startViewTransition) { run(); return; }
-    try {
-      doc.startViewTransition(() => {
-        update();
-        return new Promise<void>(resolve => {
-          const timer = setTimeout(() => { after?.(); resolve(); }, 50);
-          afterNextRender(() => { clearTimeout(timer); after?.(); resolve(); }, { injector: this.injector });
-        });
-      });
-    } catch { run(); }
-  }
-
   choose(result: Result, moveFocus = true) {
     this.rememberList();
     if (document.activeElement instanceof HTMLElement && !this.selected()) this.returnFocus = document.activeElement;
@@ -2320,13 +2302,12 @@ export class Radar implements OnDestroy {
       this.beforeLowAngle = undefined;
       this.lowAngle.set(false);
     }
-    const run = () => {
-      this.particleElapsed = 0;
-      this.selected.set(result); this.detailOpen.set(moveFocus || !readFold('panel.detail'));
-      this.mobilePage.set('detail');
-    };
-    if (opening) this.transition(run, () => this.redraw(true));
-    else { run(); this.redraw(true); }
+    // Let the live panel own its entrance; a document snapshot would also freeze the map.
+    this.particleElapsed = 0;
+    this.selected.set(result); this.detailOpen.set(moveFocus || !readFold('panel.detail'));
+    this.mobilePage.set('detail');
+    if (opening) afterNextRender(() => this.redraw(true), { injector: this.injector });
+    else this.redraw(true);
     if (moveFocus) {
       afterNextRender(() => this.detailView()?.focusPanel(), { injector: this.injector });
     }
@@ -2353,12 +2334,10 @@ export class Radar implements OnDestroy {
   }
 
   togglePanelWide() {
-    this.transition(() => {
-      this.panelOpen.set(true);
-      this.panelWide.update(v => !v);
-      // 左右兩個放大檢視互斥，避免兩張大面板疊在地圖上
-      if (this.panelWide()) this.detailWide.set(false);
-    });
+    this.panelOpen.set(true);
+    this.panelWide.update(v => !v);
+    // 左右兩個放大檢視互斥，避免兩張大面板疊在地圖上
+    if (this.panelWide()) this.detailWide.set(false);
   }
 
   toggleFavPair() {
@@ -2518,12 +2497,11 @@ export class Radar implements OnDestroy {
   }
 
   closeDetail() {
-    this.transition(() => {
-      this.detailWide.set(false);
-      this.selected.set(null); this.profile.set(null); this.profileRequest++;
-      this.mobilePage.set('list');
-      this.restoreList();
-    }, () => this.redraw(true));
+    this.detailWide.set(false);
+    this.selected.set(null); this.profile.set(null); this.profileRequest++;
+    this.mobilePage.set('list');
+    this.restoreList();
+    afterNextRender(() => this.redraw(true), { injector: this.injector });
     const target = this.returnFocus;
     this.returnFocus = undefined;
     if (target?.isConnected) afterNextRender(() => target.focus({ preventScroll: true }), { injector: this.injector });

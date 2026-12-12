@@ -11,8 +11,8 @@
   .mobile-bar.off .mobile-nav { visibility: visible; pointer-events: auto; }
   .mobile-nav button { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--target-touch); border-radius: var(--r-pill); color: var(--on-surface-variant); line-height: var(--lh-ui); }
   .mobile-nav.motion-tabs::before { display: none; }
-  .mobile-nav button::before { content: ''; position: absolute; z-index: -1; top: 4px; left: 50%; width: 64px; height: 32px; border-radius: var(--r-pill); background: var(--secondary-container); translate: -50% 0; scale: 0 .88; transition: scale var(--dur-slow) var(--ease-spatial); }
-  .mobile-nav button[aria-current='page']::before { scale: 1; }
+  .mobile-nav button::before { content: ''; position: absolute; z-index: -1; top: 4px; left: 50%; width: 64px; height: 32px; border-radius: var(--r-pill); background: var(--secondary-container); translate: -50% 0; opacity: 0; scale: .88 1; transition: scale var(--motion-track), opacity var(--motion-state); }
+  .mobile-nav button[aria-current='page']::before { opacity: 1; scale: 1; }
   .mobile-nav button svg { width: var(--icon-l); height: var(--icon-l); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); }
   .mobile-nav button, .mobile-view-btn { min-height: var(--target-touch); padding: 0 8px; border: 0; border-radius: var(--r-m); background: none; color: var(--on-surface); font-size: var(--fs-s); white-space: nowrap; }
   .mobile-nav button[aria-current='page'] { color: var(--on-surface); font-weight: var(--weight-emphasis); }

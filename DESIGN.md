@@ -184,7 +184,7 @@ Material 色彩角色由 `apps/web/src/material-theme.scss` 以 azure 色票產�
 
 切換分頁時，選取標記沿分頁列單向滑動 200 毫秒，不越過目標。查詢方式切換時保留同一排按鈕，不對整個面板套用快照淡換。地圖移動動畫為 1.1 秒。
 
-[Material 3 MotionScheme](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme) 區分空間與視覺效果。網頁以 [interface-motion.css](apps/web/src/app/interface-motion.css) 的曲線近似彈簧。按下時圖示縮至 88%，按鈕的可點範圍不變。選取標記、圖示和圓角採 `--motion-control`（350ms），面板採 `--motion-panel`（500ms）。狀態層採 `--motion-state`（150ms），一般淡入採 `--motion-fade`（200ms）。透明度與資料圖形不回彈，避免誇大數值。使用者可以在過渡途中再次操作。
+[Material 3 MotionScheme](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme) 區分空間與視覺效果。網頁以 [interface-motion.css](apps/web/src/app/interface-motion.css) 的曲線近似彈簧。一般按鈕按下時圖示縮至 88%，保留輕微彈性與原本的點擊範圍。分頁圖示保持原尺寸，選取標記、工具列位置和箭頭轉向在 200ms 內到位。圓角採 `--motion-control`（350ms），面板採 `--motion-panel`（500ms）。兩站明細進場只移動面板，不對整張地圖做快照淡換。狀態層採 `--motion-state`（150ms），一般淡入採 `--motion-fade`（200ms）。透明度與資料圖形不回彈，避免誇大數值。使用者可以在過渡途中再次操作。
 
 從 `apps/web` 執行 `node e2e/interaction-motion.mjs`，驗證按壓範圍、鍵盤焦點、選單、對話框、手機分頁、視角工具及兩種減少動態偏好。
 

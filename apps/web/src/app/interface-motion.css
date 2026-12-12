@@ -1,7 +1,9 @@
 /* Motion tokens and shared transition primitives */
 :root {
-  --ease-spatial: cubic-bezier(.38, 1.21, .22, 1);
-  --ease-spatial-fast: cubic-bezier(.42, 1.67, .21, .9);
+  /* Bound surfaces to their destination. Reserve spring overshoot for icon feedback. */
+  --ease-spatial: cubic-bezier(.27, 1, .18, 1);
+  --ease-spatial-fast: cubic-bezier(.2, 0, 0, 1);
+  --ease-press: cubic-bezier(.38, 1.21, .22, 1);
   --ease-effects: cubic-bezier(.34, .8, .34, 1);
   --ease-snappy: cubic-bezier(.31, .94, .34, 1);
   --ease-out: var(--ease-effects);
@@ -10,7 +12,7 @@
   --dur-slow: 500ms;
   --dur-spatial-fast: 350ms;
   --motion-control: var(--dur-spatial-fast) var(--ease-spatial-fast);
-  --motion-track: var(--dur-mid) cubic-bezier(.2, 0, 0, 1);
+  --motion-track: var(--dur-mid) var(--ease-spatial-fast);
   --motion-panel: var(--dur-slow) var(--ease-spatial);
   --motion-state: var(--dur-fast) var(--ease-snappy);
   --motion-fade: var(--dur-mid) var(--ease-effects);
@@ -48,7 +50,7 @@
 /* The icon compresses inside the target. Keep its own rotation and translation intact. */
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-reduced-motion]) .workspace :is(button:enabled, summary) > :is(svg, .maplibregl-ctrl-icon) {
-    transition: scale var(--motion-control), rotate var(--motion-control), transform var(--motion-control),
+    transition: scale var(--dur-spatial-fast) var(--ease-press), rotate var(--motion-track), transform var(--motion-track),
       stroke-width var(--motion-state), color var(--motion-state), opacity var(--motion-state);
   }
   html:not([data-reduced-motion]) .workspace :is(button:enabled, summary):active > :is(svg, .maplibregl-ctrl-icon) {
@@ -67,17 +69,17 @@
 }
 
 @keyframes surface-pop {
-  from { transform: translateY(-6px) scale(.985); }
+  from { translate: 0 -4px; }
 }
 
 @keyframes card-rise {
-  from { transform: translateY(8px) scale(.99); }
+  from { translate: 0 6px; }
 }
 
 @keyframes surface-fade { from { opacity: 0; } }
 
 .station-preview, .flow-preview, .detail:not(.closed) {
-  animation: card-rise var(--dur-slow) var(--ease-spatial), surface-fade var(--dur-mid) var(--ease-effects);
+  animation: card-rise var(--motion-panel), surface-fade var(--motion-fade);
 }
 
 @supports (backdrop-filter: blur(1px)) {
@@ -156,27 +158,12 @@
   .hours .hour b:not(.unrecorded) { transform: scaleY(0) !important; }
 }
 
-@media (min-width: 721px) {
-  .workspace:not(.map-only, .map-fullscreen) .panel { view-transition-name: ep-panel; }
-  .workspace:not(.map-only, .map-fullscreen) .detail:not(.closed) { view-transition-name: ep-detail; }
-  ::view-transition-group(ep-panel), ::view-transition-group(ep-detail) {
-    animation-duration: var(--dur-mid);
-    animation-timing-function: var(--ease-snappy);
-  }
-  ::view-transition-old(ep-detail), ::view-transition-new(ep-detail) {
-    animation-duration: var(--dur-mid);
-    animation-timing-function: var(--ease-snappy);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .motion-tabs::before { transition: none; }
   dialog::backdrop { animation: none !important; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
-html[data-reduced-motion] dialog::backdrop, html[data-reduced-motion] *, html[data-reduced-motion] *::before, html[data-reduced-motion] *::after,
-html[data-reduced-motion] ::view-transition-group(*), html[data-reduced-motion] ::view-transition-old(*), html[data-reduced-motion] ::view-transition-new(*) {
+html[data-reduced-motion] dialog::backdrop, html[data-reduced-motion] *, html[data-reduced-motion] *::before, html[data-reduced-motion] *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
