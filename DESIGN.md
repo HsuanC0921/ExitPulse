@@ -182,7 +182,7 @@ Material 色彩角色由 `apps/web/src/material-theme.scss` 以 azure 色票產�
 
 主要數值以 560 毫秒減速過渡。首次從零開始，後續更新從畫面上的數值接續。計量條沿軸線伸展，數值或方向變動時仍沿原軸過渡。
 
-切換分頁時，選取標記沿分頁列滑動，內容短暫淡入，按鈕位置固定。地圖移動動畫為 1.1 秒。
+切換分頁時，選取標記沿分頁列單向滑動 200 毫秒，不越過目標。查詢方式切換時保留同一排按鈕，不對整個面板套用快照淡換。地圖移動動畫為 1.1 秒。
 
 [Material 3 MotionScheme](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme) 區分空間與視覺效果。網頁以 [interface-motion.css](apps/web/src/app/interface-motion.css) 的曲線近似彈簧。按下時圖示縮至 88%，按鈕的可點範圍不變。選取標記、圖示和圓角採 `--motion-control`（350ms），面板採 `--motion-panel`（500ms）。狀態層採 `--motion-state`（150ms），一般淡入採 `--motion-fade`（200ms）。透明度與資料圖形不回彈，避免誇大數值。使用者可以在過渡途中再次操作。
 

@@ -2639,14 +2639,14 @@ export class Radar implements OnDestroy {
       if (after) afterNextRender(after, { injector: this.injector });
       return;
     }
-    this.transition(() => {
-      this.explore()?.focusRelation(null);
-      this.detailWide.set(false);
-      this.selected.set(null); this.profile.set(null); this.profileRequest++;
-      this.returnFocus = undefined;
-      this.view.set(view); this.exploreLayer.set(null); this.lastFocus = undefined;
-      this.showMobileList();
-    }, after);
+    // Keep the live tab indicator visible. A panel snapshot would crossfade two selections.
+    this.explore()?.focusRelation(null);
+    this.detailWide.set(false);
+    this.selected.set(null); this.profile.set(null); this.profileRequest++;
+    this.returnFocus = undefined;
+    this.view.set(view); this.exploreLayer.set(null); this.lastFocus = undefined;
+    this.showMobileList();
+    if (after) afterNextRender(after, { injector: this.injector });
     if (view === 'pairs') {
       const target = this.showResults() ? writeState(this.viewState()) : location.pathname;
       history.replaceState(null, '', this.embed ? (target.includes('?') ? `${target}&embed=1` : `${target}?embed=1`) : target);

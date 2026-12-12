@@ -44,6 +44,33 @@ try {
   await page.keyboard.press('Space');
   await page.waitForSelector('.first-query-toggle[aria-expanded=true]');
   assert.ok(await button.evaluate(el => el.matches(':focus-visible')));
+  // Sample the browser's interpolated positions, including between frames on slower machines.
+  const tabsDesktop = page.locator('.view-tabs');
+  await tabsDesktop.locator('button').last().click();
+  await page.waitForSelector('.view-tabs button:last-child[aria-pressed=true]');
+  await tabsDesktop.evaluate(async el => {
+    await Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
+  });
+  const positions = await tabsDesktop.evaluate(async el => {
+    el.querySelector('button').click();
+    for (let frame = 0; frame < 30; frame++) {
+      await new Promise(requestAnimationFrame);
+      const slide = el.getAnimations({ subtree: true }).find(a => a.transitionProperty === 'transform');
+      if (!slide) continue;
+      slide.pause();
+      const duration = slide.effect.getTiming().duration;
+      const samples = Array.from({ length: 21 }, (_, i) => {
+        slide.currentTime = duration * i / 20;
+        return new DOMMatrix(getComputedStyle(el, '::before').transform).m41;
+      });
+      slide.finish();
+      return samples;
+    }
+    throw new Error('Missing view tab transition');
+  });
+  assert.ok(positions[0] > 0 && Math.abs(positions.at(-1)) < .1);
+  assert.ok(positions.every((x, i) => !i || x <= positions[i - 1] + .01), 'Tab marker reversed direction');
+  console.log('PASS desktop tab indicator travels directly to its destination');
   const more = page.locator('.more-menu > summary');
   await more.click();
   await seen(page, 'surface-pop');

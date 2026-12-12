@@ -10,6 +10,7 @@
   --dur-slow: 500ms;
   --dur-spatial-fast: 350ms;
   --motion-control: var(--dur-spatial-fast) var(--ease-spatial-fast);
+  --motion-track: var(--dur-mid) cubic-bezier(.2, 0, 0, 1);
   --motion-panel: var(--dur-slow) var(--ease-spatial);
   --motion-state: var(--dur-fast) var(--ease-snappy);
   --motion-fade: var(--dur-mid) var(--ease-effects);
@@ -53,8 +54,11 @@
   html:not([data-reduced-motion]) .workspace :is(button:enabled, summary):active > :is(svg, .maplibregl-ctrl-icon) {
     scale: .88;
   }
+  html:not([data-reduced-motion]) .workspace .motion-tabs > button:active > svg {
+    scale: none;
+  }
   /* A 999px radius would stay clamped almost until the end of the interpolation. */
-  html:not([data-reduced-motion]) .workspace :is(.chips, .segmented, .quick-hours, .scopes, .nearby-tabs, .entrance-period) button:not([aria-pressed='true'], [aria-current]) {
+  html:not([data-reduced-motion]) .workspace :is(button, summary):not([aria-pressed='true'], [aria-current]) {
     --shape-action: calc(var(--target-touch) / 2);
   }
   html:not([data-reduced-motion]) .workspace :is(button:enabled, summary):active {
@@ -105,7 +109,7 @@
   pointer-events: none;
   z-index: -1;
   transform: translateX(calc(var(--tab-index, 0) * (100% + var(--tab-gap))));
-  transition: transform var(--motion-control), opacity var(--motion-state);
+  transition: transform var(--motion-track), opacity var(--motion-state);
 }
 .motion-tabs:not(:has(> [aria-pressed='true'], > [aria-current='page']))::before { opacity: 0; }
 .motion-tabs.mobile-nav { --tab-color: var(--secondary-container); --tab-inset: 4px; }
