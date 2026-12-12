@@ -239,6 +239,11 @@ class AuxiliaryYearsTests(unittest.TestCase):
             commands = capture.read_text(encoding='utf-8')
             self.assertIn('-u tools/update_auxiliary.py', commands)
             self.assertIn('tools/notify.py --title ExitPulse 自動任務失敗（aux）', commands)
+            self.assertEqual(result.returncode, 17)
+            log = (root / 'data/alerts.log').read_text(encoding='utf-8').splitlines()
+            self.assertEqual(len(log), 1)
+            self.assertRegex(log[0], r'^\S+Z ExitPulse task=aux exit=17$')
+            self.assertIn(log[0], result.stderr)
 
 
 class NotifyTests(unittest.TestCase):

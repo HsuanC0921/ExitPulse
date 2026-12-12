@@ -85,7 +85,41 @@ try {
   const top = await panel.evaluate(node => { node.scrollTop = 420; return node.scrollTop; });
   assert(top > 100);
   await nav(0);
-  const camera = () => page.evaluate(async () => {
+  const debug = await page.evaluate(() => typeof window.ng?.getComponent === 'function');
+  const scale = el('.maplibregl-ctrl-scale');
+  if (!debug) {
+    await el('.layer-menu > summary').click();
+    await page.getByRole('switch', { name: '比例尺' }).click();
+    await page.keyboard.press('Escape');
+    await scale.waitFor();
+  }
+  // 正式站比對比例尺及彩色捷運線的位置，排除延遲載入的灰階街道和文字。
+  const visibleCamera = async () => {
+    await el('main[data-basemap="ready"]').waitFor();
+    await page.waitForLoadState('networkidle');
+    const image = await page.screenshot({ clip: { x: 40, y: 250, width: 280, height: 210 } });
+    const pixels = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const { data: rgba } = ctx.getImageData(0, 0, image.width, image.height);
+      const lines = [];
+      for (let i = 0; i < rgba.length; i += 4) {
+        const [r, g, b] = rgba.subarray(i, i + 3);
+        if (Math.max(r, g, b) - Math.min(r, g, b) > 60) lines.push(i);
+      }
+      return lines;
+    }, image.toString('base64'));
+    return { pixels, scale: await scale.innerText(), width: (await scale.boundingBox()).width };
+  };
+  const overlap = (a, b) => {
+    const lines = new Set(a.pixels);
+    assert(lines.size > 100 && b.pixels.length > 100, '地圖未顯示足夠的路線像素');
+    return b.pixels.filter(i => lines.has(i)).length / Math.max(lines.size, b.pixels.length);
+  };
+  const camera = () => !debug ? visibleCamera() : page.evaluate(async () => {
     const map = window.ng.getComponent(document.querySelector('app-root')).map;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (map.isMoving()) await new Promise(resolve => map.once('moveend', resolve));
@@ -94,7 +128,11 @@ try {
   const before = await camera();
   await el('.maplibregl-ctrl-zoom-in').click();
   const adjusted = await camera();
-  assert(adjusted[2] > before[2]);
+  if (debug) assert(adjusted[2] > before[2]);
+  else {
+    assert.notEqual(adjusted.scale, before.scale);
+    assert(overlap(before, adjusted) < 0.5, '縮放後地圖內容應改變');
+  }
   const toggle = el('.camera-toggle');
   await toggle.click();
   assert.deepEqual(await el('.map-view-controls button:not(.camera-toggle) span').allTextContents(),
@@ -112,7 +150,12 @@ try {
   await el('.camera-toggle[aria-expanded="false"]').waitFor();
 
   const returned = await camera();
-  assert(returned.every((value, i) => Math.abs(value - adjusted[i]) < 1e-6), '返回時保留調整後的視角');
+  if (debug) assert(returned.every((value, i) => Math.abs(value - adjusted[i]) < 1e-6), '返回時保留調整後的視角');
+  else {
+    assert.equal(returned.scale, adjusted.scale);
+    assert.equal(returned.width, adjusted.width);
+    assert(overlap(returned, adjusted) > 0.85, '返回後地圖位置改變');
+  }
 
   await home();
   await page.addStyleTag({ content: 'html{font-size:200%!important}' });

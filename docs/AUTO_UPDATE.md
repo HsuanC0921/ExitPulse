@@ -38,18 +38,20 @@ flowchart TD
   G --> H["publish_month 寫入目錄表"]
   H --> I["執行 tools/smoke.py 冒煙測試"]
   I -- 失敗 --> R["從目錄表刪除該月，回到上一版，告警"]
-  I -- 成功 --> OK["完成，通知「已更新到 YYYY-MM」"]
+  I -- 成功 --> J["產生並替換靜態比較"]
+  J -- 失敗 --> R
+  J -- 成功 --> OK["完成，通知「已更新到 YYYY-MM」"]
 ```
 
 設計重點：
 
-- **切換點只有一步**：把月份寫進 `exitpulse_catalog`。回滾就是刪掉這一列，月份 schema 可以留著重查。
+- 月份先寫入 `exitpulse_catalog`，待 API 驗收通過後才替換靜態檔。驗收或檔案更新失敗時撤回目錄列，保留該月 schema。兩步不共用交易，主機突然斷電後需核對目錄與靜態檔。
 - `update_monthly.py` 逐月匯入前檢查 `tools/holidays/{年}.json`。缺檔時停止發布，並依通知設定發送告警。
 - `build_ref.py` 以 `no coordinates for:` 列出缺座標的車站。`update_monthly.py` 讀到此訊息就停止發布，並依通知設定發送告警。
 - **冒煙測試沿用現有工具**：發布後直接執行現有 `tools/smoke.py`，不另外重寫測試腳本。
 - **合理性檢查要比 `verify_od` 多一層**：新月份平均每日旅次與前三個月平均比較，落差超過 ±40% 就不發布（`update_monthly.py` 的 `check_volume_sanity`）。官方偶爾會補資料或格式變動，這是最可能出事的地方。
-- **失敗告警**：`deploy/update-all.sh` 失敗時呼叫 `tools/notify.py` 推送 Webhook 或 Telegram 訊息，不另架監控系統。
-- **備份**：每次發布前 `pg_dump --schema=exitpulse_catalog --schema=exitpulse_reference`，保留最近 5 份。月份 schema 本身可由官方檔重建，不必備份。
+- **失敗告警**：`deploy/update-all.sh` 失敗時寫入 `data/alerts.log` 與標準錯誤。排程可用 `journalctl -u exitpulse-monthly.service` 查詢。Webhook 或 Telegram 另依設定發送。
+- **備份**：API 映像內的 `pg_dump` 與正式資料庫同為 18。月更新備份 `exitpulse_catalog` 和 `exitpulse_ref`，成功後才移至 `data/backups/`，保留最近 5 份。這些檔案不含逐月旅次。
 - **前端預設比較**：發布成功後，`update_monthly.py` 會重產 `od/default.json`，預設比較跟著最新月份。
 - **歷史月份重算**（尚未實作）：官方有時會修正舊月份，之後可加每季一次的重查，比對 sha256，不同才重匯。
 
@@ -66,7 +68,7 @@ flowchart TD
 3. **靜態檔快取與 Chunk 404 防護**
    - `index.html` 與動態更新的 `od/default.json` 必須設 `Cache-Control: no-cache`（確保使用者每次開頁都能拿到最新入口，不會拿舊 `index.html` 去要已不存在的舊版 `.js`）。
    - 含內容雜湊的 `.js` / `.css` 設 `max-age=31536000, immutable`。
-   - `releases/<版本>/` 切換 `current` 符號連結時，**保留最近 3–5 版**不立刻刪除，避免還停在舊分頁的使用者操作時發生延遲載入 404。
+   - 切換 `current` 前，將上一版原始建置中帶雜湊的 JS 和 CSS 複製到新目錄，並保留現行 `od/default.json`。前端目錄另保留供回切，需定期檢查磁碟空間。
 4. **發布節奏（建議走 Release Tag）**
    - 推送 `v*` 標籤會觸發 `release.yml`：先跑完整 CI，再建置前端並把壓縮檔與 SHA-256 附到 GitHub Release。CI 通過後用專用部署金鑰在 VPS 執行 `deploy/update-all.sh upgrade`，工作流程見 `.github/workflows/release.yml`。首次上線由操作人員完成資料還原、驗證與切換，流程見 [正式部署](../deploy/README.md)。
    - 前端與 API 需要回切時使用同一個發布版本。先等 API `/ready` 通過，再切換 `current`，並從對外 HTTPS 路徑執行 `tools/smoke.py`。

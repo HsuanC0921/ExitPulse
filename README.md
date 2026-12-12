@@ -137,7 +137,7 @@ flowchart LR
   end
   subgraph ops["自動排程與告警"]
     S["systemd 定時排程<br/>deploy/update-all.sh"]
-    N["tools/notify.py<br/>Webhook / Telegram 失敗告警"]
+    N["data/alerts.log 本機告警<br/>選用 Webhook / Telegram"]
   end
   subgraph etl["匯入與更新（tools/）"]
     D["setup.py / update_monthly.py<br/>import_od_range.py、import_od.py"]
@@ -156,7 +156,7 @@ flowchart LR
   S --> D
   S --> E
   S --> J
-  S -. "ERR trap 失敗告警" .-> N
+  S -. "任務失敗時記錄" .-> N
   DB --> G --> F --> H
   B --> J -. "靜態檔 metro / releases" .-> H
   M -. 瀏覽器直接取用 .-> H

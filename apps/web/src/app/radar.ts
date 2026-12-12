@@ -1157,7 +1157,7 @@ export class Radar implements OnDestroy {
       }
       const spec = activeSpec();
       const source = map.getSource<maplibregl.VectorTileSource>(spec.sourceId);
-      if (!forceStyle && source && this.layersReady && attempts < 2) {
+      if (spec.vector && !forceStyle && source && this.layersReady && attempts < 2) {
         attempts++;
         if ((sourceFailed || !hasTile) && source.url) {
           sourceFailed = false;

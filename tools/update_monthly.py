@@ -13,9 +13,11 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -95,22 +97,29 @@ def check_volume_sanity(db, target_month: str):
 
 def backup_catalog_and_ref():
     if not shutil.which('pg_dump'):
-        print('提示：找不到 pg_dump，略過發布前備份。')
-        return
+        raise RuntimeError('找不到 pg_dump，已停止發布。')
     url = os.environ.get('EXITPULSE_DATABASE_URL', '')
-    if not url:
-        return
+    if not url and not os.environ.get('PGDATABASE'):
+        raise RuntimeError('缺少備份資料庫設定，已停止發布。')
+    args = ['pg_dump', '--strict-names', '--schema=exitpulse_catalog', f'--schema={od_postgres.REFERENCE_SCHEMA}']
+    env = os.environ.copy()
+    if url:
+        params = conninfo_to_dict(url)
+        if 'password' in params:
+            env['PGPASSWORD'] = params.pop('password')
+        args.extend(['--dbname', make_conninfo(**params)])
     backup_dir = ROOT / 'data' / 'backups'
     backup_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     dest = backup_dir / f'catalog-ref-{stamp}.sql'
-    res = subprocess.run(
-        ['pg_dump', url, '--schema=exitpulse_catalog', f'--schema={od_postgres.REFERENCE_SCHEMA}', '-f', str(dest)],
-        capture_output=True,
-        text=True,
-    )
-    if res.returncode != 0:
-        raise RuntimeError(f'pg_dump 備份失敗：{res.stderr.strip()}')
+    with tempfile.TemporaryDirectory(dir=backup_dir) as staging:
+        candidate = Path(staging) / dest.name
+        with candidate.open('wb') as output:
+            res = subprocess.run(args, env=env, stdout=output, stderr=subprocess.PIPE)
+        if res.returncode or not candidate.stat().st_size:
+            raise RuntimeError(f'pg_dump 備份失敗（exit {res.returncode}），已停止發布。')
+        candidate.chmod(0o600)
+        candidate.replace(dest)
     backups = sorted(backup_dir.glob('catalog-ref-*.sql'))
     for old in backups[:-5]:
         old.unlink(missing_ok=True)
@@ -135,10 +144,11 @@ def regenerate_default_json(latest_month: str):
     payload = json.loads(res.stdout)
     target = Path(os.environ.get('EXITPULSE_DEFAULT_JSON', str(ROOT / 'apps' / 'web' / 'public' / 'od' / 'default.json')))
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix('.json.tmp')
-    tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
-    tmp.replace(target)
-    print(f'已更新靜態預設比較：{target}')
+    with tempfile.TemporaryDirectory(dir=target.parent) as staging:
+        tmp = Path(staging) / target.name
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+        tmp.chmod(0o644)
+        tmp.replace(target)
 
 
 def main():
@@ -178,12 +188,13 @@ def main():
                 od_postgres.publish_month(db, month)
                 db.commit()
 
-            regenerate_default_json(month)
             smoke_args = ['tools/smoke.py', '--api', api_url]
             if web_url:
                 smoke_args += ['--web', web_url]
             try:
                 run_step('執行線上冒煙測試', smoke_args)
+                # 驗收前沿用原檔。新檔寫完才切換，任何一步失敗都撤回目錄。
+                regenerate_default_json(month)
             except Exception:
                 rollback_month.rollback(month, drop_schema=False)
                 raise

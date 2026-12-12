@@ -1,4 +1,7 @@
-FROM python:3.13-slim
+FROM postgres:18-trixie AS pgtools
+RUN cp -L /usr/lib/*/libpq.so.5 /tmp/libpq.so.5
+
+FROM python:3.13-slim-trixie
 
 WORKDIR /app
 
@@ -8,8 +11,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Debian 小版號會輪替，釘死會讓建置隨時失敗，改靠基底映像更新
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client \
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 liblz4-1 libzstd1 \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=pgtools /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump
+COPY --from=pgtools /tmp/libpq.so.5 /usr/local/lib/libpq.so.5
+RUN ldconfig && pg_dump --version
 
 COPY requirements.lock ./
 RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements.lock

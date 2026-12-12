@@ -172,5 +172,6 @@ curl --fail 'https://exitpulse.example.com/api/v1/od/network?period=2026-09'
   - `./deploy/update-all.sh monthly`：自動偵測新月份 OD、守門假日曆與新站座標、對帳後原子發布並更新 `od/default.json`。
   - `./deploy/update-all.sh aux`：檢查當年與隔年假日曆、更新行政區人口與雙北車站／景點／YouBike。
   - `./deploy/update-all.sh map`：安全更新 OpenStreetMap 捷運線型與站點 GeoJSON（帶 90% 站數下限防呆與 `.bak` 備份），並自動同步到 `${EXITPULSE_WEB_RELEASES}/current/metro`。
-  - `./deploy/update-all.sh upgrade`：拉取最新 Git 版本（`--ff-only`）、重編前端與重建重啟 `api`／`web` 容器並確認 `/ready`。
+  - `./deploy/update-all.sh upgrade`：手動升級只允許快轉。GitHub Actions 透過受限 SSH 傳入 `release vX.Y.Z <完整提交雜湊>`，升級腳本會比對標籤、提交與遠端 `main`，不執行傳入的命令。API 就緒後才建置並切換前端。若分支已前進，先確認要發布的提交，再決定發布版本。
+  - 失敗時查 `data/alerts.log`。這是主機本機紀錄。以 systemd 執行的任務也可用 `journalctl -u exitpulse-monthly.service -u exitpulse-aux.service` 查看。外部通知選填。
 - **排程單元**：[systemd](systemd) 目錄附有呼叫 `deploy/update-all.sh` 的每月 OD 與每週輔助資料定時任務範本（`install.sh` 會自動依專案實際目錄渲染並啟用），詳細告警機制見 [docs/AUTO_UPDATE.md](../docs/AUTO_UPDATE.md)。

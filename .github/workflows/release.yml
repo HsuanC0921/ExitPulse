@@ -68,5 +68,5 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        # 金鑰在 VPS 的 authorized_keys 綁定強制指令，只能執行 deploy/update-all.sh upgrade，送什麼指令都會被忽略
-        run: ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST"
+        # VPS 強制執行 upgrade，只比對 SSH_ORIGINAL_COMMAND，不執行客戶端指令。
+        run: ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "release $GITHUB_REF_NAME $GITHUB_SHA"

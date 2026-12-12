@@ -19,8 +19,11 @@ fi
 shift
 
 notify_failure() {
-  local code="${1:-1}" cmd="${2:-unknown}" py=""
+  local code="${1:-1}" py="" record
   [ "$code" -eq 0 ] && return 0
+  record="$(date -u +%FT%TZ) ExitPulse task=${CMD} exit=${code}"
+  printf '%s\n' "$record" >&2
+  (umask 077; mkdir -p "$ROOT/data" && printf '%s\n' "$record" >> "$ROOT/data/alerts.log") || true
   if [ -x "$ROOT/.venv/bin/python" ]; then
     py="$ROOT/.venv/bin/python"
   elif command -v python3 >/dev/null 2>&1; then
@@ -29,10 +32,18 @@ notify_failure() {
     py="python"
   fi
   if [ -n "$py" ] && [ -f "$ROOT/tools/notify.py" ]; then
-    "$py" "$ROOT/tools/notify.py" --title "ExitPulse 自動任務失敗（${CMD}）" --message "失敗指令：${cmd}（exit ${code}）" >/dev/null 2>&1 || true
+    "$py" "$ROOT/tools/notify.py" --title "ExitPulse 自動任務失敗（${CMD}）" --message "$record" >/dev/null 2>&1 || true
   fi
 }
-trap 'notify_failure "$?" "$BASH_COMMAND"' ERR
+on_exit() {
+  local code=$?
+  trap - EXIT
+  if [ "$code" -ne 0 ]; then
+    case "$CMD" in init|monthly|aux|map|web|upgrade) notify_failure "$code" || true ;; esac
+  fi
+  exit "$code"
+}
+trap on_exit EXIT
 
 RELEASES="${EXITPULSE_WEB_RELEASES:-/srv/exitpulse/releases}"
 if [ -z "${EXITPULSE_DEFAULT_JSON:-}" ] && [ -d "$RELEASES/current/od" ]; then
@@ -50,10 +61,33 @@ node_major() {
   node -p "parseInt(process.versions.node.split('.')[0], 10)" 2>/dev/null || echo 0
 }
 
+sync_release() {
+  if [[ ! -v SSH_ORIGINAL_COMMAND ]]; then
+    git pull --ff-only
+    return
+  fi
+  local tag sha
+  if [[ ! "$SSH_ORIGINAL_COMMAND" =~ ^release\ (v[0-9]+\.[0-9]+\.[0-9]+)\ ([0-9a-f]{40})$ ]]; then
+    echo "發布參數不完整。" >&2
+    return 1
+  fi
+  tag="${BASH_REMATCH[1]}"
+  sha="${BASH_REMATCH[2]}"
+  git fetch origin refs/heads/main:refs/remotes/origin/main "refs/tags/$tag:refs/tags/$tag"
+  if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$sha" ||
+        "$(git rev-parse origin/main)" != "$sha" ||
+        "$(git branch --show-current)" != main || -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "部署提交、分支或工作樹不符，停止升級。" >&2
+    return 1
+  fi
+  git merge --ff-only "$sha"
+  test "$(git rev-parse HEAD)" = "$sha"
+}
+
 build_and_publish_web() {
   local need_sudo=""
   local release
-  release="$(date +%Y%m%d-%H%M%S)"
+  release="$(date +%Y%m%d-%H%M%S)-$$"
   if [ "$(node_major)" -ge 22 ] && command -v npm >/dev/null 2>&1; then
     (cd "$ROOT/apps/web" && npm ci && npm run build)
   elif command -v docker >/dev/null 2>&1; then
@@ -67,15 +101,35 @@ build_and_publish_web() {
       need_sudo="sudo"
     fi
   fi
-  $need_sudo mkdir -p "${RELEASES}/${release}"
+  $need_sudo mkdir -p "$RELEASES"
+  $need_sudo mkdir "${RELEASES}/${release}"
   $need_sudo cp -r "$ROOT/apps/web/dist/web/browser/." "${RELEASES}/${release}/"
+  local current="$RELEASES/current" next="$RELEASES/$release" asset
+  if [ -f "$current/od/default.json" ]; then
+    $need_sudo cp "$current/od/default.json" "$next/od/default.json"
+  fi
+  # 清單只列這次建置產生的檔案，避免舊資源隨每次發布累積。
+  find "$next" -maxdepth 1 -type f -printf '%f\n' | $need_sudo tee "$next/.built-assets" >/dev/null
+  if [ -d "$current" ]; then
+    if [ -f "$current/.built-assets" ]; then
+      cat "$current/.built-assets"
+    else
+      find -H "$current" -maxdepth 1 -type f -printf '%f\n'
+    fi | while IFS= read -r asset; do
+      if [[ "$asset" =~ ^[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(js|css)$ && ! -e "$next/$asset" ]]; then
+        $need_sudo cp "$current/$asset" "$next/$asset"
+      fi
+    done
+  fi
   $need_sudo chmod -R a+rX "${RELEASES}/${release}"
-  $need_sudo ln -sfn "${release}" "${RELEASES}/current"
+  $need_sudo ln -s "$release" "$RELEASES/.next-$$"
+  $need_sudo mv -Tf "$RELEASES/.next-$$" "$current"
   echo "已發布前端版本：${RELEASES}/${release}"
 }
 
 if [ "$CMD" = "map" ]; then
-  exec node "$ROOT/tools/fetch-metro-osm.mjs" "$@"
+  node "$ROOT/tools/fetch-metro-osm.mjs" "$@"
+  exit 0
 fi
 if [ "$CMD" = "web" ]; then
   build_and_publish_web
@@ -128,15 +182,16 @@ case "$CMD" in
     run_py tools/update_auxiliary.py "$@"
     ;;
   upgrade)
-    git -C "$ROOT" pull --ff-only
-    build_and_publish_web
+    sync_release
     if command -v docker >/dev/null 2>&1 && [ -f "$COMPOSE_FILE" ] && [ -f "$ROOT/.env" ]; then
       docker compose --env-file "$ROOT/.env" -f "$COMPOSE_FILE" up -d --build --wait api web
       PORT="${EXITPULSE_WEB_PORT:-5080}"
       if command -v curl >/dev/null 2>&1; then
-        curl -fsS "http://127.0.0.1:${PORT}/ready" >/dev/null && echo "程式升級與服務就緒檢查通過（:${PORT}）。"
+        curl -fsS "http://127.0.0.1:${PORT}/ready" >/dev/null
+        echo "服務就緒檢查通過（:${PORT}）。"
       fi
     fi
+    build_and_publish_web
     ;;
   *)
     echo "不支援的子命令：$CMD（可用：init、monthly、aux、map、web、upgrade）" >&2

@@ -144,6 +144,13 @@ async function verifyFallbackAndRetry(context, baseUrl) {
 
 async function verifyMapRecovery(context, baseUrl, query) {
   const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && /\b(?:TypeError|ReferenceError|RangeError)\b/.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
   // Use a browser-generated tile for every coordinate without accessing the upstream.
   const encoded = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -183,6 +190,7 @@ async function verifyMapRecovery(context, baseUrl, query) {
     await toggleDarkMode(page);
     assert.deepEqual(await plates.allTextContents(), names);
     assert.equal(new URL(page.url()).search, originalQuery);
+    assert.deepEqual(errors, [], '底圖恢復期間發生執行錯誤');
     console.log('PASS 11: Basemap and theme preserve pair state; raster tile failure recovers');
   } finally {
     await page.close();

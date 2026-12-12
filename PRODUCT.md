@@ -6,7 +6,7 @@
 | --- | --- |
 | 產品 | ExitPulse（捷運旅次變化雷達） |
 | 文件性質 | 產品背景、需求編號與驗收來源。現行行為與差異規格由 [OpenSpec](openspec/README.md) 維護 |
-| 對應版本 | 2.0.0 |
+| 對應版本 | 2.0.1 |
 | 平台 | Web，桌機與手機同為一級支援 |
 | 相關文件 | [DESIGN.md](DESIGN.md) 視覺與互動規範、[SECURITY.md](SECURITY.md) 資安防護與弱掃、[docs/API.md](docs/API.md) 介面與效能、[docs/METHODOLOGY.md](docs/METHODOLOGY.md) 分析口徑與資料限制、[docs/DECISIONS.md](docs/DECISIONS.md) 設計取捨、[docs/README.md](docs/README.md) 文件導覽、[CONTRIBUTING.md](CONTRIBUTING.md) 專案規則、[README.md](README.md) 使用與架設 |
 | 變更方式 | 行為變更先寫 OpenSpec 差異規格，再實作並驗收。產品目標或需求編號有變動時同步更新本文件。版本差異記在 [CHANGELOG.md](CHANGELOG.md) |
@@ -233,7 +233,7 @@ ExitPulse 比較兩個月份的起訖旅次（OD，Origin-Destination），把�
 
 正式站 HTTPS 量測（2026-11-19，v1.0.0，外部用戶端）：並行 2 的 p95 為 496 毫秒，並行 24 含矩陣的混合查詢 p95 為 2,114 毫秒，各輪錯誤皆為 0。完整量測方法見 [docs/API.md](docs/API.md)。
 
-前端初始載入約 1.05 MB（估算傳輸 215.73 kB，2.0.0 正式建置），次要元件延遲載入。快速切站時取消尚未完成的前一筆請求。
+前端初始載入約 1.05 MB（估算傳輸 215.77 kB，2.0.1 正式建置），次要元件延遲載入。快速切站時取消尚未完成的前一筆請求。
 
 ### 7.2 可及性與排版
 
