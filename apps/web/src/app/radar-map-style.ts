@@ -5,7 +5,6 @@ import type { FeatureCollection } from 'geojson';
 export type Point = [number, number];
 
 /** 人流用中性色描邊，避免和路線識別色混在一起。 */
-/** 流線是畫面的主角，用一個不與任何路線色重疊的靛紫色，不再是黑白。基準期維持中性灰，當成對照。 */
 export const FLOW = { light: '#292929', dark: '#ededeb' } as const;
 
 export const LINES: Record<string, string> = {
@@ -42,7 +41,7 @@ export const LOCAL_MAP: StyleSpecification = {
   version: 8,
   sources: {},
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  layers: [{ id: 'local-background', type: 'background', paint: { 'background-color': '#e8e4da' } }],
+  layers: [{ id: 'local-background', type: 'background', paint: { 'background-color': '#ebeae4' } }],
 };
 
 export const NB = '\u00a0';
@@ -82,41 +81,49 @@ export const dotColor = (dark: boolean) => ['case', ['==', ['get', 'color'], '#6
 export const networkDotColor = (dark: boolean) => ['match', ['get', 'tone'], 'in', dark ? '#ff8c42' : '#d95f02', 'out', dark ? '#4db8ff' : '#1f78b4', dotColor(dark)] as never;
 
 /** 圓圈透明度 k（1 為預設，越小越淡），外環、淡填色與內圓一起縮放 */
-export const dotFill = (k: number) => ['case', ['==', ['get', 'inner'], 0], .14 * k, .06 * k] as never;
+export const dotFill = (k: number) => ['case', ['==', ['get', 'inner'], 0], .10 * k, .045 * k] as never;
 
-export const NIGHT_STATION = { regular: '#a6b7c0', ranked: '#e7eef1', rim: '#35454e', rankInk: '#15232b' } as const;
+export const NIGHT_STATION = { regular: '#a6b7c0', ranked: '#e7eef1', rim: '#26343e' } as const;
 
 /** Positron 底圖幾乎全白，這組色票讓陸地、水域、公園、建物邊線與道路有足夠層次，長時間看也不刺眼。 */
 export const LIGHT_MAP = {
-  land: '#e8e4da',
-  water: '#b7d0da',
-  waterOutline: '#97b7c6',
-  park: '#d3dfc8',
-  building: '#dcd7cb',
-  outline: '#ccc5b7',
-  label: '#5e5a51',
-  halo: '#f4f1ea',
-  roadMajor: '#f7f4ec',
-  roadMinor: '#efebe2',
+  land: '#f3efe5',
+  residential: '#e3e3df',
+  wood: '#bad8c6',
+  civic: '#e4dbd4',
+  water: '#90c9da',
+  waterOutline: '#58a8bf',
+  park: '#cce4ba',
+  building: '#d9d6ce',
+  outline: '#d4d5ce',
+  label: '#656961',
+  halo: '#faf9f4',
+  roadMajor: '#faf9f5',
+  roadMinor: '#f2f1eb',
 } as const;
 
 /** 與淺色同一組層次，燈關掉的版本：陸地最暗，水域與公園保留色相，幹道略亮於巷弄。 */
 export const DARK_MAP = {
-  land: '#111619',
-  water: '#152633',
-  waterOutline: '#20394c',
-  park: '#17221e',
-  building: '#1d252a',
+  land: '#111b27',
+  residential: '#233040',
+  wood: '#193d36',
+  civic: '#362e3c',
+  water: '#11405a',
+  waterOutline: '#296581',
+  park: '#254839',
+  building: '#202a31',
   label: '#a2acb2',
   halo: '#0d1215',
-  road: '#303b43',
-  roadMajor: '#3a4852',
-  roadMinor: '#232c33',
-  outline: '#273239',
+  road: '#29353e',
+  roadMajor: '#35434e',
+  roadMinor: '#253038',
+  outline: '#29353d',
 } as const;
 
-export function roadNightColor(layerId: string): string {
-  return /motorway|trunk|primary|highway|rail|bridge/i.test(layerId) ? DARK_MAP.roadMajor : DARK_MAP.roadMinor;
+export function roadColor(layerId: string, dark: boolean): string {
+  const palette = dark ? DARK_MAP : LIGHT_MAP;
+  if (/casing|outline|border/i.test(layerId)) return palette.land;
+  return /motorway|trunk|primary|major|rail|bridge/i.test(layerId) ? palette.roadMajor : palette.roadMinor;
 }
 
 /**
@@ -161,9 +168,9 @@ export function mapLightConfig(dark: boolean, detailed = false) {
 
 export function nlscRasterPaint(dark: boolean) {
   return {
-    'raster-brightness-max': dark ? 0.52 : 0.96,
-    'raster-saturation': dark ? -0.42 : -0.12,
-    'raster-contrast': dark ? 0.14 : 0.04,
+    'raster-brightness-max': dark ? 0.48 : 0.97,
+    'raster-saturation': dark ? -0.58 : -0.28,
+    'raster-contrast': dark ? 0.06 : -0.08,
     'raster-fade-duration': 200,
   };
 }

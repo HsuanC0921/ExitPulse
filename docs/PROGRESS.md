@@ -231,3 +231,10 @@ Impeccable 審查使用 Chrome 桌機及寬 390px、320px 的手機模擬，重�
 - API 改用 Python 與 FastAPI。比對 27 組端點回應，與舊版逐位元一致，smoke test 全數通過。壓測 p95 為 795 毫秒，0 錯誤。細節與效能檢視見 [API.md](API.md)。
 
 驗證結果見 [AUDIT.md](AUDIT.md)，待改善項目見 [NEXT.md](NEXT.md)。
+
+## 2026-12-12 地圖視覺與排名標記（本機驗收）
+
+以 2026 年 9 月平日台北車站資料驗收。[中正紀念堂第 7 名](evidence/transit-map/badge.png)的紅、綠線可從圓心穿過，名次與人次分開顯示。路線代號、岸線與林地紋理沿用現有地理資料。手機橫向時，逐時播放入口靠右，保留左側路網。
+
+- 前端 70 項單元測試與正式建置通過。Chrome 在 1440×900、402×874、874×402 驗證滑鼠、鍵盤與觸控的適用操作。新測試見 [map-design.mjs](../apps/web/e2e/map-design.mjs)，畫面見 [設計文件](../DESIGN.md)。
+- ux-smoke、basemap-recovery、guided-query、playback-mobile、interaction-motion 與 release-check 通過。首頁展示圖由本機前端連線正式 API 重拍。單人專案暫緩實機、螢幕閱讀器和真人使用性測試。

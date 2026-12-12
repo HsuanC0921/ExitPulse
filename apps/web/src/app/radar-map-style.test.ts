@@ -1,3 +1,4 @@
+import { rankBadge, stationRing, RING_LIMIT } from './rank-map-link.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -13,7 +14,7 @@ import {
   networkDotColor,
   nlscRasterPaint,
   nlscStyle,
-  roadNightColor,
+  roadColor,
   shadedPaint,
   type MapPaint,
   type Point,
@@ -65,14 +66,14 @@ test('dot and network circle paint helpers produce deterministic MapLibre expres
 
   const fillHalf = dotFill(0.5) as unknown[];
   assert.equal(fillHalf[0], 'case');
-  assert.ok(Math.abs((fillHalf[2] as number) - 0.07) < 1e-9);
-  assert.ok(Math.abs((fillHalf[3] as number) - 0.03) < 1e-9);
+  assert.ok(Math.abs((fillHalf[2] as number) - 0.05) < 1e-9);
+  assert.ok(Math.abs((fillHalf[3] as number) - 0.0225) < 1e-9);
 });
 
 test('basemap cartography helpers differentiate road tiers, building height ramps, and 3D lighting', () => {
   assert.ok(FLAT_FLOW_LAYERS.includes('od-streams-casing'));
-  assert.equal(roadNightColor('highway_motorway_inner'), '#3a4852');
-  assert.equal(roadNightColor('road_minor'), '#232c33');
+  assert.equal(roadColor('highway_motorway_inner', true), '#35434e');
+  assert.equal(roadColor('road_minor', true), '#253038');
 
   const lightBuildings = buildingExtrusionColor(false) as unknown[];
   const darkBuildings = buildingExtrusionColor(true) as unknown[];
@@ -110,4 +111,17 @@ test('multi-basemap switcher helpers validate IDs and build NLSC raster style', 
   const lod = buildingLodFilter(true) as unknown[];
   assert.equal(lod[0], 'all');
   assert.deepEqual(lod[1], ['!', ['has', 'hide_3d']]);
+});
+
+test('station rings cap their zoom stops while the proportional network scale stays intact', () => {
+  const ring = stationRing() as unknown[];
+  const highlight = stationRing(5) as unknown[];
+  for (const i of [4, 6, 8, 10]) {
+    const branch = (ring[i] as [string, [string, unknown[]]])[1][1];
+    assert.deepEqual(branch[1], ['==', ['get', 'stationMode'], true]);
+    assert.deepEqual(branch[2], ['min', RING_LIMIT, branch[3]]);
+    assert.deepEqual((highlight[i] as unknown[])[1], ['+', branch, 5]);
+  }
+  assert.equal(RING_LIMIT, 24);
+  assert.deepEqual([0, 1, 7, 10].map(rankBadge), ['', 'ep-rank-1', 'ep-rank-7', 'ep-rank-10']);
 });

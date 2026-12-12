@@ -132,3 +132,8 @@ button:disabled { opacity: .45; cursor: default; }
   .player-foot, .player-state, .player-state .retry-hour { min-height: var(--target-touch); }
 }
 .compact-time, .date-stepper { animation: surface-fade var(--motion-fade); }
+
+/* Leave the left side of the landscape map clear when the timeline is folded. */
+@media (min-width: 740px) and (orientation: landscape) {
+  :host-context(app-root[data-layout='compact']):has(.time-player.compact, .time-player .start) { left: 54%; }
+}

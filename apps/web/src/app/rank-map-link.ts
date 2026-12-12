@@ -16,6 +16,44 @@ export function zoomScaled(value: unknown[] | number, pad = 0, divisor = 1) {
   const expr = (k: number) => ['/', ['+', ['*', value, k], pad], divisor];
   return ['interpolate', ['linear'], ['zoom'], ...ZOOM_SCALE.flatMap(([zoom, k]) => [zoom, expr(k)])] as never;
 }
+/** 單站符號有尺寸上限。全線統計圈維持原本的面積尺度。 */
+export const RING_LIMIT = 24;
+export function stationRing(pad = 0, divisor = 1) {
+  const stops = ZOOM_SCALE.flatMap(([zoom, factor]) => {
+    const scaled = ['*', ['coalesce', ['get', 'radius'], 7], factor];
+    const radius = ['case', ['==', ['get', 'stationMode'], true], ['min', RING_LIMIT, scaled], scaled];
+    return [zoom, ['/', ['+', radius, pad], divisor]];
+  });
+  return ['interpolate', ['linear'], ['zoom'], ...stops] as never;
+}
+
+// 在同一張小圖畫數字和底色，避免文字與圖示分開避讓或在旋轉時錯位。
+export function rankBadge(rank: number) {
+  return rank > 0 ? 'ep-rank-' + rank : '';
+}
+
+export function installRankBadge(map: Map, rank: number) {
+  const id = rankBadge(rank);
+  if (!id || map.hasImage(id)) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 66;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(3, 3);
+  ctx.beginPath();
+  ctx.arc(11, 11, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#1b3042';
+  ctx.fill();
+  ctx.strokeStyle = '#f8fbff';
+  ctx.lineWidth = 1.75;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold ' + (rank >= 100 ? 9 : 12) + 'px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(rank), 11, 11.6, 17);
+  map.addImage(id, ctx.getImageData(0, 0, 66, 66), { pixelRatio: 3 });
+}
+
 type Coordinate = [number, number];
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -31,18 +69,23 @@ export function installRankLink(map: Map) {
     }, 'od-count-labels');
   }
   map.addLayer({
+    id: `${SOURCE}-halo`, type: 'circle', source: SOURCE, filter: ['==', '$type', 'Point'],
+    paint: { 'circle-radius': stationRing(4), 'circle-opacity': 0, 'circle-stroke-color': ['get', 'ink'],
+      'circle-stroke-width': ['case', ['get', 'selected'], 7, 4], 'circle-stroke-opacity': .15 },
+  }, 'od-count-labels');
+  map.addLayer({
     id: `${SOURCE}-station`, type: 'circle', source: SOURCE, filter: ['==', '$type', 'Point'],
-    paint: { 'circle-radius': zoomScaled(['coalesce', ['get', 'radius'], 12], 6), 'circle-color': ['get', 'ink'], 'circle-opacity': .12,
-      'circle-stroke-color': ['get', 'ink'], 'circle-stroke-width': ['case', ['get', 'selected'], 3, 2] },
+    paint: { 'circle-radius': stationRing(5), 'circle-opacity': 0,
+      'circle-stroke-color': ['get', 'ink'], 'circle-stroke-width': ['case', ['get', 'selected'], 1.8, 1], 'circle-stroke-opacity': .78 },
   }, 'od-count-labels');
 }
 
 export function drawRankLink(map: Map | undefined, station: string | null, point: Coordinate | undefined,
-  ink: string, selected: boolean, path?: Coordinate[], dashed = false, radius?: number) {
+  ink: string, selected: boolean, path?: Coordinate[], dashed = false, radius?: number, stationMode = false) {
   const source = map?.getSource<GeoJSONSource>(SOURCE);
   if (!source) return;
   if (!point || !station) { source.setData(empty); return; }
-  const features: Feature[] = [{ type: 'Feature', properties: { station, ink, selected, radius }, geometry: { type: 'Point', coordinates: point } }];
+  const features: Feature[] = [{ type: 'Feature', properties: { station, ink, selected, radius, stationMode }, geometry: { type: 'Point', coordinates: point } }];
   if (path) features.unshift({ type: 'Feature', properties: { station, ink, dashed }, geometry: { type: 'LineString', coordinates: path } });
   source.setData({ type: 'FeatureCollection', features });
 }

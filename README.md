@@ -10,7 +10,7 @@
 
 **[線上體驗](https://exitpulse.150-230-109-154.sslip.io)** · [三種檢視](#三種檢視與操作) · [快速開始](#快速開始) · [系統架構](#系統架構) · [AI 開發與驗證](#我如何用-ai-開發並驗證) · [資安現況](#資安現況) · [文件導覽](docs/README.md)
 
-![2.0.1 版桌機淺色模式（16:9）：左側比較 2022-09 與 2026-09 平日早尖峰的兩站旅次變化，右側地圖以箭頭標示旅次方向](docs/images/live-pairs-16x9.png)
+![本機預覽，桌機淺色模式（16:9）：左側比較 2022-09 與 2026-09 平日早尖峰的兩站旅次變化，右側地圖以箭頭標示旅次方向](docs/images/live-pairs-16x9.png)
 
 ## 為什麼做 ExitPulse
 
@@ -52,7 +52,7 @@
 
 | 單站往來與站區開放資料 | 全線各站進站規模 |
 | --- | --- |
-| ![單站往來：台北車站往來排行，地圖標出前 10 名往來站與人次](docs/images/live-station-16x9.png) | ![全線人次：119 站進站規模圓面積與排行](docs/images/live-network-16x9.png) |
+| ![單站往來：台北車站往來排行，地圖以透明圓環及獨立徽章標出前 10 名往來站](docs/images/live-station-16x9.png) | ![全線人次：119 站進站規模圓面積與排行](docs/images/live-network-16x9.png) |
 
 | 深色 3D 立體模式 | 手機站對詳情 |
 | --- | --- |
@@ -111,6 +111,7 @@ npm --prefix apps/web run test:e2e     # Playwright 瀏覽器煙霧測試（零 
 | --- | --- |
 | 桌機、平板、手機橫放、明暗主題與鍵盤 | `layout-matrix.mjs`、`m3-acceptance.mjs` |
 | 放大文字、對齊、觸控範圍與字體 | `text-clipping.mjs`、`alignment.mjs`、`m3-tokens.mjs` |
+| 單站排名與選取、底圖、立體切換和全線圓圈淡化（Angular 開發模式） | `map-design.mjs` |
 | 發布版本、逐時雙向人次、排行差距與展示截圖 | `release-check.mjs` |
 | 字標字重、繁中字型預載與字型下載失敗 | `fonts.mjs` |
 | 首頁選站、保留搜尋、查詢重試、返回排行與視角工具 | `guided-query.mjs` |
