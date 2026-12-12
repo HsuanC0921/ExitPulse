@@ -1,6 +1,6 @@
 # 介面驗證（2026-11-18）
 
-本頁保存早期品牌與手機畫面驗證。樣式規格見 [DESIGN.md](../DESIGN.md)，其他驗證見 [審查](AUDIT.md)。本機前端使用 4200，API 使用 5011。
+本頁保存 2026-11-18 的早期品牌與手機畫面驗證，數值已被 2.0.0 的 Material 3 Expressive 改版取代，現況以 DESIGN.md 為準。樣式規格見 [DESIGN.md](../DESIGN.md)，其他驗證見 [審查](AUDIT.md)。本機前端使用 4200，API 使用 5011。
 
 ## 品牌與 typeset
 

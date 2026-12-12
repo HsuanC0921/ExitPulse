@@ -1,21 +1,20 @@
-dialog { inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); width: min(560px, calc(100vw - var(--safe-left) - var(--safe-right) - 32px)); max-height: min(720px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px)); padding: 0; border: 0; border-radius: var(--r-l, 12px); background: var(--panel, #fff); color: var(--ink, #1d2125); box-shadow: 0 24px 64px rgb(0 0 0 / .32); overflow: hidden; }
-dialog[open] { display: flex; flex-direction: column; animation: about-in .22s cubic-bezier(.22, 1, .36, 1); }
-dialog::backdrop { background: rgb(8 12 14 / .52); }
-@keyframes about-in { from { opacity: 0; translate: 0 8px; } }
-header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 14px 12px 14px 20px; background: var(--band, #20272c); color: var(--on-band, #fff); }
-h2 { margin: 0; font-size: var(--fs-l); font-weight: var(--weight-emphasis); line-height: 1.4; }
+dialog { inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); width: min(560px, calc(100vw - var(--safe-left) - var(--safe-right) - 32px)); max-height: min(720px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px)); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; animation: about-in var(--dur-slow) var(--ease-spatial), surface-fade var(--dur-mid) var(--ease-effects); }
+dialog::backdrop { background: color-mix(in srgb, var(--scrim) 52%, transparent); }
+@keyframes about-in { from { translate: 0 8px; } }
+header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 14px 12px 14px 20px; background: var(--band); color: var(--on-band); }
+h2 { margin: 0; font-size: var(--fs-l); font-weight: var(--weight-emphasis); line-height: var(--lh-ui); }
 .version { margin-top: 2px; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
-.close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--r-m, 8px); background: none; color: inherit; cursor: pointer; }
-.close:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
-.close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.body { padding: 4px 20px 20px; overflow-y: auto; overscroll-behavior: contain; font-size: var(--fs-s); line-height: 1.75; }
+.close { display: grid; flex: none; place-items: center; width: var(--target-touch); height: var(--target-touch); border: 0; border-radius: var(--shape-action); background: none; color: inherit; cursor: pointer; }
+.close:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.close svg { width: var(--icon-m); height: var(--icon-m); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); }
+.body { padding: 4px 20px 20px; overflow-y: auto; overscroll-behavior: contain; font-size: var(--fs-s); line-height: var(--lh-body); }
 .lead { margin: 16px 0 4px; font-weight: var(--weight-action); }
-.retry { min-height: 44px; margin-top: 8px; padding-inline: 16px; border: 1px solid var(--rule); border-radius: var(--r-m, 8px); background: var(--panel-2); color: inherit; cursor: pointer; }
+.retry { min-height: var(--target-touch); margin-top: 8px; padding-inline: 16px; border: 1px solid var(--rule); border-radius: var(--shape-action); background: var(--panel-2); color: inherit; cursor: pointer; }
 h3 { margin: 22px 0 6px; font-size: var(--fs-m); font-weight: var(--weight-emphasis); }
 p:not(.version), ul { margin: 0; }
 ul { padding-inline-start: 1.1em; }
 li + li { margin-top: 4px; }
-a { color: inherit; text-underline-offset: 3px; }
-a:focus-visible { outline: 2px solid var(--ink, #1d2125); outline-offset: 2px; border-radius: var(--r-s); }
+a { color: var(--primary); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-s); }
 @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }

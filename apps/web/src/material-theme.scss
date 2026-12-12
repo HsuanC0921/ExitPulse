@@ -1,0 +1,18 @@
+@use '@angular/material' as mat;
+
+app-root {
+  color-scheme: light;
+  @include mat.theme((
+    color: mat.$azure-palette,
+    typography: 'Noto Sans TC Variable, Noto Sans TC, sans-serif',
+    density: 0,
+  ));
+  @include mat.button-overrides((
+    filled-container-color: var(--action),
+    filled-label-text-color: var(--on-action),
+  ));
+}
+
+app-root[data-theme='dark'] {
+  color-scheme: dark;
+}

@@ -1,12 +1,12 @@
 # OpenSpec 驗收追溯
 
-6 份主規格共列 67 個情境，66 項已有驗收證據。剩下 1 項仍待正式通知服務投遞。表格連到實作、測試或既有紀錄，標為「部分」的項目會列出尚未驗證的範圍。
+2.0.0 的 6 份主規格共列 89 個情境，89 個都有對應的驗收證據。下表逐項列出實作、驗收證據與適用範圍。[追溯測試](../tests/test_spec_traceability.py)會比對情境名稱、規格行號、實作和證據檔案。這項檢查只確認紀錄完整，實際行為由各列的測試或實測紀錄確認。
 
 ## 本機範圍
 
 - PostgreSQL 目錄包含 `2020-01`、`2022-09`、`2025-02`、`2025-10`、`2026-09`。真實資料合約主要使用 `2022-09` 與 `2026-09`。
-- 本機 PostgreSQL 後端 121 項、前端單元 62 項測試通過，正式建置也完成。
-- Chrome E2E 的 16 個檢查點涵蓋桌機及 390px、320px 的手機模擬。標準桌機流程沒有 Console 或頁面錯誤。實體手機和螢幕閱讀器尚未驗證。
+- 2.0.0 前端 69 項單元測試、正式建置及後端 124 項測試通過。後端接上本機 PostgreSQL，含實庫合約與本機 HTTPS 告警投遞測試，無略過項目。
+- Chrome 煙霧測試包含桌機與 390px、320px 手機模擬。[手機無障礙檢查](../apps/web/e2e/mobile-a11y.mjs)另以 402px 檢查三種查詢的操作名稱、選單焦點與返回地圖。這是單人專案，暫不執行實機、螢幕閱讀器和真人使用性測試。無障礙樹檢查不涵蓋實際語音。
 - `1.5.4` 新增「關於」檢查點。正式建置與開發伺服器都通過 1440px、320px 和 390px 的視窗操作、版本顯示與聲明載入。
 - `1.5.4` 正式站的 `tools/smoke.py` 通過 15 項，資料涵蓋 118 個月。本機完整歷年 smoke 需要 `2025-09`，趨勢資料也需達 60 個月。
 
@@ -36,7 +36,7 @@
 
 | 驗收情境 | 實作 | 證據 | 結果與範圍 |
 | --- | --- | --- | --- |
-| [查詢單日站對逐時明細](../openspec/specs/exploration/spec.md#L13) | [main.py](../apps/api/main.py)（[relation_hours](../apps/api/main.py#L362)）、[query_od.py](../tools/query_od.py)（[get_relation_hours](../tools/query_od.py#L568)） | [test_api_db.py](../tests/test_api_db.py)（[`test_remaining_endpoints_match_imported_functions`](../tests/test_api_db.py#L120)）、[test_query_od.py](../tests/test_query_od.py)（[`test_daily_pair_profile_matches_raw_trips_and_coverage`](../tests/test_query_od.py#L171)） | 已驗。直接核對原始 OD、方向、已紀錄及缺值。 |
+| [查詢單日站對逐時明細](../openspec/specs/exploration/spec.md#L13) | [main.py](../apps/api/main.py)（[relation_hours](../apps/api/main.py#L362)）、[query_od.py](../tools/query_od.py)（[get_relation_hours](../tools/query_od.py#L568)） | [test_api_db.py](../tests/test_api_db.py)（[`test_remaining_endpoints_match_imported_functions`](../tests/test_api_db.py#L120)）、[test_query_od.py](../tests/test_query_od.py)（[`test_daily_pair_profile_matches_raw_trips_and_coverage`](../tests/test_query_od.py#L171)） | 已驗。直接核對原始 OD、方向、已紀錄及缺值。[瀏覽器驗收](../apps/web/e2e/release-check.mjs)另核對切換小時前後介面顯示的雙向人次。 |
 | [查看月份的日期分布](../openspec/specs/exploration/spec.md#L17) | [main.py](../apps/api/main.py)（[calendar](../apps/api/main.py#L353)）、[query_od.py](../tools/query_od.py)（[calendar_query](../tools/query_od.py#L415)） | [test_api_db.py](../tests/test_api_db.py)（[`test_remaining_endpoints_match_imported_functions`](../tests/test_api_db.py#L120)）、[test_query_od.py](../tests/test_query_od.py)（[`test_date_and_band_match_the_raw_rows`](../tests/test_query_od.py#L240)） | 已驗。本機資料庫核對月份日曆回應。 |
 | [互搭表查到部分涵蓋](../openspec/specs/exploration/spec.md#L25) | [query_od.py](../tools/query_od.py)（[matrix_query](../tools/query_od.py#L510)）、[od-matrix.html](../apps/web/src/app/od-matrix.html) | [test_api_db.py](../tests/test_api_db.py)（[`test_radar_pair_and_matrix_contracts`](../tests/test_api_db.py#L53)）、[test_query_od.py](../tests/test_query_od.py)（[`test_matrix_weekday_and_weekend_band_match_raw_trips`](../tests/test_query_od.py#L202)、[`test_matrix_unrecorded_hour_and_preopening_station`](../tests/test_query_od.py#L226)）、[瀏覽器驗收](../apps/web/e2e/local-acceptance.mjs) | 已驗。API 核對原始資料，瀏覽器注入缺涵蓋目的站後核對受影響儲存格及其餘數值。 |
 | [查詢站群旅次](../openspec/specs/exploration/spec.md#L29) | [main.py](../apps/api/main.py)（[group_flow](../apps/api/main.py#L323)）、[query_od.py](../tools/query_od.py)（[group_flow_query](../tools/query_od.py#L521)） | [test_api_db.py](../tests/test_api_db.py)（[`test_group_flow_matches_station_pairs_and_discloses_missing_coverage`](../tests/test_api_db.py#L164)）、[test_query_od.py](../tests/test_query_od.py)（[`test_line_prefixes_and_aliases_collapse_to_one_station`](../tests/test_query_od.py#L20)） | 已驗。分組日均與缺涵蓋核對原始資料，也核對重複名稱。別名正規化另有單元證據。 |
@@ -59,8 +59,22 @@
 | [更新聲明後再次開啟關於](../openspec/specs/map-workspace/spec.md#L75) | [about.ts](../apps/web/src/app/about.ts)、[about.json](../apps/web/public/about.json) | [更新後重新開啟](../apps/web/e2e/ux-smoke.mjs#L153) | 已驗。用第二份 JSON 回應更新說明，重新開啟視窗後顯示新內容。 |
 | [聲明載入失敗](../openspec/specs/map-workspace/spec.md#L79) | [about.ts](../apps/web/src/app/about.ts) | [失敗與重試](../apps/web/e2e/ux-smoke.mjs#L146) | 已驗。模擬 HTTP 503 後仍看得到版本號，重試可讀回內容。 |
 | [從手機查詢返回地圖](../openspec/specs/map-workspace/spec.md#L87) | [mobile-shell.html](../apps/web/src/app/mobile-shell.html)、[radar.ts](../apps/web/src/app/radar.ts) | [手機測試](../apps/web/e2e/mobile-menus.mjs)、[站對測試](../apps/web/e2e/local-acceptance.mjs#L248) | 已驗。模擬手機完成單站查詢及站對分享網址，從結果返回地圖。 |
-| [手機開啟地圖工具面板](../openspec/specs/map-workspace/spec.md#L91) | [mobile-map.css](../apps/web/src/app/mobile-map.css)、[radar.html](../apps/web/src/app/radar.html) | [手機測試](../apps/web/e2e/mobile-menus.mjs) | 已驗。檢查 320px 至 412px 手機尺寸的三個面板、輸入及關閉。 |
+| [手機開啟地圖工具面板](../openspec/specs/map-workspace/spec.md#L91) | [mobile-map.css](../apps/web/src/app/mobile-map.css)、[radar.html](../apps/web/src/app/radar.html) | [手機測試](../apps/web/e2e/mobile-menus.mjs) | 已驗。320–430px 檢查找地點、收藏、圖層與更多，並在頂欄展開和收起時確認三組操作不重疊。 |
 | [手機切換查詢與地圖設定](../openspec/specs/map-workspace/spec.md#L95) | [mobile-shell.html](../apps/web/src/app/mobile-shell.html)、[radar.html](../apps/web/src/app/radar.html) | [手機測試](../apps/web/e2e/mobile-menus.mjs) | 已驗。切換三種查詢模式後檢查選取狀態、返回地圖，並切換深色模式。其他功能未逐一覆蓋。 |
+| [不同尺寸開啟地圖與工具](../openspec/specs/map-workspace/spec.md#L103) | [mobile-map.css](../apps/web/src/app/mobile-map.css) | [layout-matrix.mjs](../apps/web/e2e/layout-matrix.mjs)、[mobile-menus.mjs](../apps/web/e2e/mobile-menus.mjs) | 已驗。手機、平板與桌機的地圖及工具可操作。 |
+| [切換明暗與減少動態效果](../openspec/specs/map-workspace/spec.md#L107) | [interface-motion.css](../apps/web/src/app/interface-motion.css) | [m3-acceptance.mjs](../apps/web/e2e/m3-acceptance.mjs)、[ux-smoke.mjs](../apps/web/e2e/ux-smoke.mjs) | 已驗。核對深色、亮色與減少動態後的查詢狀態。 |
+| [手機開啟地圖工具或查詢選單](../openspec/specs/map-workspace/spec.md#L111) | [mobile-shell.html](../apps/web/src/app/mobile-shell.html) | [menu-conflicts.mjs](../apps/web/e2e/menu-conflicts.mjs) | 已驗。切換工具與查詢選單時只開一個。 |
+| [手機切換到分析或條件頁](../openspec/specs/map-workspace/spec.md#L115) | [radar.ts](../apps/web/src/app/radar.ts) | [mobile-a11y.mjs](../apps/web/e2e/mobile-a11y.mjs)、[menu-conflicts.mjs](../apps/web/e2e/menu-conflicts.mjs) | 已驗。切頁關閉選單，返回後可重新操作。 |
+| [依用途分開地圖控制](../openspec/specs/map-workspace/spec.md#L119) | [radar.html](../apps/web/src/app/radar.html) | [guided-query.mjs](../apps/web/e2e/guided-query.mjs)、[mobile-menus.mjs](../apps/web/e2e/mobile-menus.mjs) | 已驗。工具、視角及縮放分組，橫向圖文並排。 |
+| [開關地圖次級選單](../openspec/specs/map-workspace/spec.md#L124) | [map-tools.css](../apps/web/src/app/map-tools.css) | [menu-conflicts.mjs](../apps/web/e2e/menu-conflicts.mjs)、[mobile-a11y.mjs](../apps/web/e2e/mobile-a11y.mjs) | 已驗。核對點擊外部、連按、Esc 及焦點。 |
+| [互動目標與形狀字級符合 M3 刻度](../openspec/specs/map-workspace/spec.md#L129) | [radar.css](../apps/web/src/app/radar.css) | [m3-tokens.mjs](../apps/web/e2e/m3-tokens.mjs)、[m3-acceptance.mjs](../apps/web/e2e/m3-acceptance.mjs) | 已驗。核對觸控與滑鼠目標、字重、形狀和焦點。 |
+| [底圖來源中斷後自動恢復](../openspec/specs/map-workspace/spec.md#L137) | [radar.ts](../apps/web/src/app/radar.ts) | [basemap-recovery.mjs](../apps/web/e2e/basemap-recovery.mjs) | 已驗。首次載入、使用中斷線和換底圖後可恢復。 |
+| [地圖浮動元件共用外緣](../openspec/specs/map-workspace/spec.md#L145) | [mobile-map.css](../apps/web/src/app/mobile-map.css) | [alignment.mjs](../apps/web/e2e/alignment.mjs)、[guided-query.mjs](../apps/web/e2e/guided-query.mjs) | 已驗。比對工具外緣與橫向兩列工具的位置。 |
+| [面板區塊與並排格子對齊](../openspec/specs/map-workspace/spec.md#L149) | [explore.css](../apps/web/src/app/explore.css) | [alignment.mjs](../apps/web/e2e/alignment.mjs) | 已驗。檢查面板邊界與格子內距。 |
+| [清單表頭與欄位對齊](../openspec/specs/map-workspace/spec.md#L154) | [explore-result.css](../apps/web/src/app/explore-result.css) | [alignment.mjs](../apps/web/e2e/alignment.mjs) | 已驗。比較表頭與資料列的欄位位置。 |
+| [放大文字後閱讀與操作](../openspec/specs/map-workspace/spec.md#L158) | [radar-responsive.css](../apps/web/src/app/radar-responsive.css) | [text-clipping.mjs](../apps/web/e2e/text-clipping.mjs) | 已驗。九組視窗及文字比例檢查裁切和溢出。 |
+| [找到視角並回到地圖](../openspec/specs/map-workspace/spec.md#L167) | [radar.ts](../apps/web/src/app/radar.ts) | [guided-query.mjs](../apps/web/e2e/guided-query.mjs) | 已驗。開關視角、Esc、切頁後保留縮放與中心點。 |
+| [首屏載入品牌與繁中字型](../openspec/specs/map-workspace/spec.md#L176) | [brand.css](../apps/web/src/app/brand.css) | [fonts.mjs](../apps/web/e2e/fonts.mjs) | 已驗。檢查兩個字重、分片預載與字型下載失敗時選站。 |
 
 ## 查詢模式
 
@@ -82,6 +96,14 @@
 | [初次載入時後端不可用](../openspec/specs/query-modes/spec.md#L89) | [radar.ts](../apps/web/src/app/radar.ts)（[restore](../apps/web/src/app/radar.ts#L848)）、[radar.html](../apps/web/src/app/radar.html)、[default.json](../apps/web/public/od/default.json) | [tasks.md](../openspec/changes/archive/2026-12-11-paired-map-comparison/tasks.md)、[瀏覽器驗收](../apps/web/e2e/local-acceptance.mjs) | 已驗。瀏覽器隔離 API 後確認載入靜態範例，仍可選擇排行。 |
 | [查詢失敗後重試](../openspec/specs/query-modes/spec.md#L93) | [radar.ts](../apps/web/src/app/radar.ts)、[explore.ts](../apps/web/src/app/explore.ts)、[radar.html](../apps/web/src/app/radar.html)、[explore.html](../apps/web/src/app/explore.html) | [test_api.py](../tests/test_api.py)（[`test_busy_and_timeout`](../tests/test_api.py#L122)）、[PROGRESS.md](../docs/PROGRESS.md)（[模擬 API 503](../docs/PROGRESS.md#L62)）、[瀏覽器驗收](../apps/web/e2e/local-acceptance.mjs) | 已驗。瀏覽器注入失敗並控制重試，核對提示、狀態列高度與恢復結果。 |
 | [將收藏移到另一個瀏覽器](../openspec/specs/query-modes/spec.md#L101) | [radar.ts](../apps/web/src/app/radar.ts)（[importCollectionFile](../apps/web/src/app/radar.ts#L2383)）、[collection.ts](../apps/web/src/app/collection.ts) | [collection.test.ts](../apps/web/src/app/collection.test.ts)（[export files round-trip](../apps/web/src/app/collection.test.ts#L46)、[collection links survive](../apps/web/src/app/collection.test.ts#L60)）、[瀏覽器驗收](../apps/web/e2e/local-acceptance.mjs) | 已驗。兩個獨立瀏覽器情境實際匯出、匯入並還原站對與查詢網址。 |
+| [不同尺寸使用三種查詢](../openspec/specs/query-modes/spec.md#L109) | [radar.html](../apps/web/src/app/radar.html) | [layout-matrix.mjs](../apps/web/e2e/layout-matrix.mjs)、[mobile-a11y.mjs](../apps/web/e2e/mobile-a11y.mjs) | 已驗。三種查詢皆可開啟並切換。 |
+| [輸入或結果超過面板空間](../openspec/specs/query-modes/spec.md#L113) | [explore-responsive.css](../apps/web/src/app/explore-responsive.css) | [text-clipping.mjs](../apps/web/e2e/text-clipping.mjs)、[mobile-menus.mjs](../apps/web/e2e/mobile-menus.mjs) | 已驗。窄螢幕可捲動面板及輸入站名。 |
+| [選取查詢模式後辨認目前狀態](../openspec/specs/query-modes/spec.md#L117) | [mobile-shell.html](../apps/web/src/app/mobile-shell.html) | [mobile-a11y.mjs](../apps/web/e2e/mobile-a11y.mjs)、[m3-acceptance.mjs](../apps/web/e2e/m3-acceptance.mjs) | 已驗。核對模式、頁面名稱及選取狀態。 |
+| [桌機放大檢視結果](../openspec/specs/query-modes/spec.md#L121) | [explore.css](../apps/web/src/app/explore.css) | [m3-acceptance.mjs](../apps/web/e2e/m3-acceptance.mjs) | 已驗。放大檢視並排，歷年圖可見選取月份。 |
+| [辨認相近數值的差距](../openspec/specs/query-modes/spec.md#L125) | [explore.ts](../apps/web/src/app/explore.ts) | [release-check.mjs](../apps/web/e2e/release-check.mjs) | 已驗。排行卡片在長條下顯示相差人次及百分比。 |
+| [首頁找車站與修正輸入](../openspec/specs/query-modes/spec.md#L133) | [first-query.ts](../apps/web/src/app/first-query.ts) | [guided-query.mjs](../apps/web/e2e/guided-query.mjs)、[ux-smoke.mjs](../apps/web/e2e/ux-smoke.mjs) | 已驗。核對站碼、鍵盤候選、清除焦點、地點帶入。 |
+| [依問題進入比較或全線排行](../openspec/specs/query-modes/spec.md#L137) | [first-query.html](../apps/web/src/app/first-query.html) | [guided-query.mjs](../apps/web/e2e/guided-query.mjs) | 已驗。查詢中防止重送，失敗後可重試，能進入全線排行。 |
+| [逐步查看分析](../openspec/specs/query-modes/spec.md#L142) | [radar.ts](../apps/web/src/app/radar.ts) | [guided-query.mjs](../apps/web/e2e/guided-query.mjs) | 已驗。回到相同排行保留捲動位置。 |
 
 ## 安全與營運
 
@@ -95,7 +117,7 @@
 | [分析佇列滿載或逾時](../openspec/specs/security-and-ops/spec.md#L41) | [runner.py](../apps/api/runner.py)、[main.py](../apps/api/main.py)（[analyse](../apps/api/main.py#L124)） | [test_api.py](../tests/test_api.py)（[`test_busy_and_timeout`](../tests/test_api.py#L122)）、[佇列測試](../tests/test_api.py#L221) | 已驗。佇列層測試重現超過容量及逾時，HTTP 測試核對狀態映射。 |
 | [檢查服務與資料庫就緒狀態](../openspec/specs/security-and-ops/spec.md#L45) | [main.py](../apps/api/main.py)（[health](../apps/api/main.py#L169)、[ready](../apps/api/main.py#L175)） | [test_api.py](../tests/test_api.py)（[`test_health`](../tests/test_api.py#L44)、[`test_ready_reads_the_month_catalog`](../tests/test_api.py#L67)） | 已驗。本機與 VPS `/ready` 另有 HTTP 200。 |
 | [月資料更新排程執行](../openspec/specs/security-and-ops/spec.md#L53) | [exitpulse-monthly.timer](../deploy/systemd/exitpulse-monthly.timer)、[update_monthly.py](../tools/update_monthly.py)（[main](../tools/update_monthly.py#L144)） | [test_edge_cases.py](../tests/test_edge_cases.py)（[`test_clean_update_publishes`](../tests/test_edge_cases.py#L206)、[`test_failed_reconciliation_never_publishes_the_month`](../tests/test_edge_cases.py#L215)、[`test_failed_smoke_withdraws_the_published_month`](../tests/test_edge_cases.py#L223)） | 已驗。已用測試核對驗證、發布、smoke 順序及失敗回復，未觸發正式匯入。 |
-| [輔助資料更新失敗](../openspec/specs/security-and-ops/spec.md#L57) | [update_auxiliary.py](../tools/update_auxiliary.py)、[update-all.sh](../deploy/update-all.sh) | [test_setup_and_aux.py](../tests/test_setup_and_aux.py)、[test_station_info.py](../tests/test_station_info.py) | 部分。失敗時保留舊資料及呼叫通知工具已有測試。VPS 的 Webhook、Telegram Token 和 Chat ID 均未設定，無法實際投遞。 |
+| [輔助資料更新失敗](../openspec/specs/security-and-ops/spec.md#L57) | [update_auxiliary.py](../tools/update_auxiliary.py)、[update-all.sh](../deploy/update-all.sh) | [test_setup_and_aux.py](../tests/test_setup_and_aux.py)、[test_station_info.py](../tests/test_station_info.py) | 已驗。模擬人口資料更新失敗，確認保留舊檔，且本機 HTTPS 接收端收到一筆含失敗來源的告警。未設定時略過，無效網址不會蓋掉原始錯誤。正式站未設定收件管道，未測外部送達。 |
 | [同一次排程檢查兩年假日曆](../openspec/specs/security-and-ops/spec.md#L61) | [update_auxiliary.py](../tools/update_auxiliary.py)（[main](../tools/update_auxiliary.py#L136)）、[exitpulse-aux.timer](../deploy/systemd/exitpulse-aux.timer) | [test_setup_and_aux.py](../tests/test_setup_and_aux.py)（[`test_auxiliary_run_writes_both_holiday_years_before_one_rebuild`](../tests/test_setup_and_aux.py#L71)） | 已驗。以暫存目錄實寫兩年資料，核對只重建一次。 |
 | [驗收後端資料行為](../openspec/specs/security-and-ops/spec.md#L69) | [ci.yml](../.github/workflows/ci.yml)、[test_api_db.py](../tests/test_api_db.py) | [test_api_db.py](../tests/test_api_db.py)、[test_query_od.py](../tests/test_query_od.py) | 已驗。本輪使用本機 PostgreSQL 執行整套後端，無資料庫略過。 |
 | [驗收端到端發布行為](../openspec/specs/security-and-ops/spec.md#L73) | [release.yml](../.github/workflows/release.yml)、[smoke.py](../tools/smoke.py)、[package.json](../apps/web/package.json) | [tools/smoke.py](../tools/smoke.py)、[ux-smoke.mjs](../apps/web/e2e/ux-smoke.mjs)、[PROGRESS.md](../docs/PROGRESS.md) | 已驗。`1.5.4` 正式 API 及網頁的 `tools/smoke.py` 通過 15 項。本機也通過前端單元測試、正式建置及 Chrome E2E。 |

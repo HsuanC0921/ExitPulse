@@ -1,6 +1,7 @@
 // 「關於與授權」：資料來源、地圖出處、免責聲明與軟體授權，全站只有這一個入口。
 import { ChangeDetectionStrategy, Component, ElementRef, signal, viewChild } from '@angular/core';
 import { version } from '../../package.json';
+import { MatButton } from '@angular/material/button';
 
 interface AboutPart {
   text: string;
@@ -27,6 +28,7 @@ function isAboutContent(value: unknown): value is AboutContent {
 
 @Component({
   selector: 'app-about',
+  imports: [MatButton],
   template: `
     <dialog #dialog aria-labelledby="about-title" (click)="backdrop($event)">
       <header>
@@ -58,7 +60,7 @@ function isAboutContent(value: unknown): value is AboutContent {
           }
         } @else if (loadFailed()) {
           <p class="lead" role="alert">暫時無法載入資料來源與授權。</p>
-          <button type="button" class="retry" (click)="loadContent()">重試</button>
+          <button mat-stroked-button type="button" class="retry" (click)="loadContent()">重試</button>
         } @else {
           <p class="lead" role="status">正在載入資料來源與授權。</p>
         }

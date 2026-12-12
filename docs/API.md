@@ -6,7 +6,7 @@ API 是 FastAPI 應用，程式在 `apps/api/`，在專案根目錄啟動：
 uvicorn main:app --app-dir apps/api --host 127.0.0.1 --port 5011
 ```
 
-連線字串讀 `EXITPULSE_DATABASE_URL`，互動式文件在 `http://127.0.0.1:5011/docs`。
+連線字串讀 `EXITPULSE_DATABASE_URL`。本機開發時互動式文件在 `http://127.0.0.1:5011/docs`，設 `EXITPULSE_DOCS=0`（正式環境）會連同 `openapi.json` 一起關閉。
 
 ## 結構
 
@@ -15,16 +15,17 @@ uvicorn main:app --app-dir apps/api --host 127.0.0.1 --port 5011
 | `main.py` | 路由、參數驗證、把分析結果對應成 HTTP 回應，並啟用 gzip |
 | `runner.py` | 分析行程池、結果快取、相同請求合併、排隊上限與逾時 |
 | `places.py` | 地圖的地點搜尋，轉送 Photon，限速並快取 |
+| `limiter.py` | 依來源 IP 限速 `/api/` 路徑，超量回 429 並帶 `Retry-After` |
 
-分析程式位於 `tools/`，包括 `query_od.py`、`analyze_od.py`、`station_info.py` 和 `od_postgres.py`。`runner.py` 啟動 2 個分析行程，各自維護資料庫連線池並用 `tools/od_worker.dispatch` 查詢。每筆請求可沿用已啟動的 Python 行程和資料庫連線。
+分析程式位於 `tools/`，包括 `query_od.py`、`analyze_od.py`、`station_info.py` 和 `od_postgres.py`。`runner.py` 依 `EXITPULSE_WORKERS`（預設 2）啟動分析行程，各自維護資料庫連線池並用 `tools/od_worker.dispatch` 查詢。每筆請求可沿用已啟動的 Python 行程和資料庫連線。
 
 ## 行為
 
 - 相同條件同時進來只跑一次，等待的請求共用結果。
-- 結果快取：目錄類查詢（已匯入月份、各站可用日期、查詢目錄）5 秒，其餘 2 分鐘，最多 1024 筆。
-- 預設同時執行 2 個分析，另可有 40 個分析排隊。等待回應的呼叫數和未完成的分析數各設上限，額滿回 429。所有呼叫者都離開後，排隊中的分析會取消。
-- 等待分析預設 30 秒，逾時回 504。調整 `EXITPULSE_WORKERS`、`EXITPULSE_QUEUE_LIMIT`、`EXITPULSE_TIMEOUT_SECONDS` 可改預設值。API 行程池另設 PostgreSQL `statement_timeout`，預設沿用 API 逾時。用 `EXITPULSE_SQL_TIMEOUT_SECONDS` 可縮短單一 SQL 敘述的上限。
-- 分析腳本的結束碼對應 HTTP：2 回 422（無法比較），3 回 404（月份未匯入），4 回 422 `unrecorded_hours`，5 回 422 `hours_mismatch`（帶 `recordedHours` 與 `suggested`），其他回 503。
+- 結果快取：目錄類查詢（已匯入月份、各站可用日期、查詢目錄）5 秒，其餘 30 分鐘，最多 1024 筆。
+- 預設同時執行 2 個分析，另可有 40 個分析排隊。等待回應的呼叫數和未完成的分析數，上限都是執行數加排隊數（預設 42），額滿回 429。所有呼叫者都離開後，還沒開始的排隊分析會取消。單一來源超量由 `limiter.py` 回 429，與這裡的額滿是兩回事。
+- 等待分析預設 30 秒，逾時回 504。調整 `EXITPULSE_WORKERS`、`EXITPULSE_QUEUE_LIMIT`、`EXITPULSE_TIMEOUT_SECONDS` 可改預設值。API 行程池另設 PostgreSQL `statement_timeout`，取 `EXITPULSE_SQL_TIMEOUT_SECONDS` 與 API 逾時中較小者，所以這個變數只能縮短單一 SQL 敘述的上限。
+- 分析腳本的結束碼對應 HTTP：2 回 422（無法比較），3 回 404（月份未匯入），4 回 422 `unrecorded_hours`，5 回 422 `hours_mismatch`（帶 `recordedHours` 與 `suggested`），6（SQL 逾時）回 504，其他回 503。
 - 回應內容就是分析腳本輸出的 JSON，API 不重新序列化。
 
 ## 榜單與日型
@@ -39,13 +40,13 @@ uvicorn main:app --app-dir apps/api --host 127.0.0.1 --port 5011
 
 ## 出站資料涵蓋
 
-`/od/station`、`/od/network` 與全線各站資料皆有 `exitCovered`。回應只有在指定對照期時才包含 `compareExitCovered`。全線回應最外層的欄位表示該期是否涵蓋所有車站的出站資料。
+`/od/station`、`/od/network` 與全線各站資料皆有 `exitCovered`。回應只有在指定對照期時才包含 `compareExitCovered`。全線回應最外層的 `exitCovered` 表示該期是否涵蓋所有車站的出站資料。
 
 欄位依各期已匯入的目的站名單判定，站名沿用 OD 查詢的轉乘站合併規則。有分段紀錄時，車站須出現在所有與查詢日期重疊的目的站名單。
 
 `false` 表示出站資料涵蓋不足。`exits` 和逐時欄位維持原有格式，其中的 0 可能是彙總時為相容性補的值。介面在判讀出站量、進出比或淨流量前，應先檢查涵蓋欄位。
 
-在 2020 年 1 月及 2023 年 5 月至 2026 年 9 月的匯入資料中，共有十個環狀線車站在至少一個月份出現這種情況。
+在 2020 年 1 月及 2023 年 5 月至 2026 年 10 月的匯入資料中，共有十個環狀線車站在至少一個月份出現這種情況。
 
 互搭表 `/od/matrix` 另提供 `missingOrigins` 和 `missingDestinations`。兩份名單都只包含該張表的車站。缺少起站或訖站涵蓋的格子會標示「資料不足」，原始數值陣列 `cells` 維持相容。
 
@@ -157,12 +158,11 @@ API 用相同的單日站點、全網跨日對照、雙站逐時和月工作日�
 ### 檢視過的效能問題
 
 1. **`localhost` 會慢 2 秒**：Windows 上程式先試 IPv6 的 `::1`，伺服器只綁 `127.0.0.1` 時每個新連線多等約 2 秒。壓測曾因此出現 p50 約 2 秒、連快取命中的目錄查詢也一樣。已把前端代理與測試工具改成 `127.0.0.1`，改後恢復正常。
-2. **回應太大**：站對排行約 240 KB，已加 gzip。
+2. **回應太大**：站對排行約 240 KB，已加 gzip。目錄類端點另有 `ETag` 與 `Cache-Control` 條件式快取（`If-None-Match` 回 `304`）。
 3. **每次請求重啟 Python 與重連資料庫**：舊的子行程做法在冷查詢中占 73 至 85% 的時間，現在由常駐行程取代。
-4. **前端載入體積**：已將 `maplibre-gl`（6.19.0）與 3D 繪圖拆為延遲載入，Initial bundle 降至約 `743 kB`（零預算警告）。
+4. **前端載入體積**：已將 `maplibre-gl`（6.19.0）與 3D 繪圖拆為延遲載入，初始載入當時降至約 743 kB（之後加入元件，2.0.0 開發中量測約 1.03 MB）。
 
 ### 尚未處理
 
 - 開始執行後，分析會占用一個名額直到完成（排隊中若用戶端提前斷線已會在 ASGI 層取消，單一 SQL 敘述則受 `statement_timeout` 限制）。
-- 目錄類端點已加上 `ETag` 與 `Cache-Control` 條件式快取（支援 `If-None-Match` 回傳 `304`）。
 - 單一 uvicorn 程序處理所有連線，CPU 密集的工作都在分析行程裡，目前不是瓶頸。流量變大時可加 `--workers`，但快取會各自獨立。

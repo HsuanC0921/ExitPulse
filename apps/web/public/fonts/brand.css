@@ -1,15 +1,15 @@
 @font-face {
   font-family: Barlow;
   font-style: normal;
-  font-weight: 700;
+  font-weight: 500;
   font-display: swap;
-  src: url('./barlow/files/barlow-latin-700-normal.woff2') format('woff2');
+  src: url('./barlow/files/barlow-latin-500-normal.woff2') format('woff2');
 }
 
 @font-face {
   font-family: Barlow;
   font-style: normal;
-  font-weight: 800;
+  font-weight: 700;
   font-display: swap;
-  src: url('./barlow/files/barlow-latin-800-normal.woff2') format('woff2');
+  src: url('./barlow/files/barlow-latin-700-normal.woff2') format('woff2');
 }

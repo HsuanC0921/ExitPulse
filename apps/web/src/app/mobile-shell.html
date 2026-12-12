@@ -1,4 +1,5 @@
 <!-- 手機版頂欄、地圖摘要與底部導覽 -->
+<span class="sr-only" role="status" aria-atomic="true">{{ viewLabel() }}{{ pageLabel() }}</span>
 <header class="mobile-bar" [class.off]="barHidden() && page() === 'map'">
   @if (page() === 'detail') {
     <button type="button" class="mobile-back" (click)="action.emit('back')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>返回</button>
@@ -9,18 +10,18 @@
   } @else {
     <h1 class="mobile-brand"><app-brand class="bar" /></h1>
     <nav class="mobile-nav motion-tabs" aria-label="檢視切換" [style.--tab-index]="page() === 'map' ? 0 : page() === 'list' ? 1 : 2">
-      <button type="button" [attr.aria-current]="page() === 'map' ? 'page' : null" (click)="action.emit('map')">{{ page() === 'map' ? '地圖' : '回地圖' }}</button>
-      <button type="button" [attr.aria-current]="page() === 'list' ? 'page' : null" (click)="action.emit('list')">分析</button>
-      <button type="button" [attr.aria-current]="page() === 'conditions' ? 'page' : null" (click)="action.emit('conditions')">條件</button>
+      <button type="button" [attr.aria-current]="page() === 'map' ? 'page' : null" (click)="action.emit('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>{{ page() === 'map' ? '地圖' : '回地圖' }}</span></button>
+      <button type="button" [attr.aria-current]="page() === 'list' ? 'page' : null" (click)="action.emit('list')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15v-4M12 15V5M18 15V8"/></svg><span>分析</span></button>
+      <button type="button" [attr.aria-current]="page() === 'conditions' ? 'page' : null" (click)="action.emit('conditions')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M16 6h5M3 12h3M10 12h11M3 18h11M18 18h3"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>條件</span></button>
     </nav>
     <div class="mobile-view" (keydown.escape)="viewMenu.set(false); viewButton.focus(); $event.stopPropagation()">
-      <button #viewButton type="button" class="mobile-view-btn" aria-haspopup="true" [attr.aria-expanded]="viewMenu()" (click)="toggleViewMenu()">{{ viewLabel() }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button #viewButton type="button" class="mobile-view-btn" [attr.aria-controls]="viewMenu() ? 'query-modes' : null" [attr.aria-expanded]="viewMenu()" (click)="toggleViewMenu()">{{ viewLabel() }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       @if (viewMenu()) {
         <button type="button" class="mobile-view-scrim" aria-label="關閉" (click)="viewMenu.set(false)"></button>
-        <div class="mobile-view-menu" role="group" aria-label="查詢方式">
-          <button type="button" [attr.aria-pressed]="view() === 'pairs'" (click)="pick('pairs')">兩站<small>比較兩個車站的往來</small></button>
-          <button type="button" [attr.aria-pressed]="view() === 'station'" (click)="pick('station')">單站<small>看一個車站的進出</small></button>
-          <button type="button" [attr.aria-pressed]="view() === 'network'" (click)="pick('network')">全線<small>整個路網的變化</small></button>
+        <div id="query-modes" class="mobile-view-menu" role="group" aria-label="查詢方式">
+          <button type="button" [attr.aria-pressed]="view() === 'pairs'" (click)="pick('pairs')">兩站<small>哪兩站之間變化最大？</small></button>
+          <button type="button" [attr.aria-pressed]="view() === 'station'" (click)="pick('station')">單站<small>大家從這站搭到哪裡？</small></button>
+          <button type="button" [attr.aria-pressed]="view() === 'network'" (click)="pick('network')">全線<small>哪一站進站人次最多？</small></button>
         </div>
       }
     </div>
@@ -44,7 +45,7 @@
   }
   <p>{{ summary().caption }}</p>
   <div class="mobile-overview-actions" [class.single]="!summary().canEdit">
-    <button type="button" class="mobile-action" [disabled]="summary().disabled" (click)="action.emit(summary().actionKind)">{{ summary().action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+    <button mat-flat-button type="button" class="mobile-action" [disabled]="summary().disabled" (click)="action.emit(summary().actionKind)">{{ summary().action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
     @if (summary().canEdit) { <button type="button" class="mobile-secondary" aria-label="調整條件" (click)="action.emit('conditions')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M16 6h5M3 12h3M10 12h11M3 18h11M18 18h3"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button> }
   </div>
 </section>

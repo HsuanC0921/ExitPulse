@@ -1,5 +1,6 @@
 // 手機版外殼：頂部導覽與地圖摘要
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, signal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { Brand } from './brand';
 import { moveControls } from './control-motion';
 import { readFold, writeFold } from './fold-preference';
@@ -20,7 +21,7 @@ export type MobileSummary = {
 /** 手機的導覽與地圖摘要，分析狀態仍留在主元件。 */
 @Component({
   selector: 'app-mobile-shell',
-  imports: [Brand],
+  imports: [Brand, MatButton],
   templateUrl: './mobile-shell.html',
   styleUrl: './mobile-shell.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,5 +54,6 @@ export class MobileShell {
     writeFold('card', !next);
   }
   readonly viewLabel = computed(() => ({ pairs: '兩站', station: '單站', network: '全線' })[this.view()]);
+  readonly pageLabel = computed(() => ({ map: '地圖', list: '分析', conditions: '條件', detail: '詳情' })[this.page()]);
   pick(view: RadarView) { this.viewMenu.set(false); this.viewChange.emit(view); }
 }

@@ -1,6 +1,6 @@
 # 資安現況與審查紀錄
 
-ExitPulse 是公開唯讀服務，無須登入。2026-11-24 審查涵蓋 API、資料庫與部署。三項資安決策及其代價見 [docs/DECISIONS.md](docs/DECISIONS.md#2026-11-24-資安的三個取捨)。
+ExitPulse 是公開唯讀服務，無須登入。2026-11-24 審查涵蓋 API、前端、資料庫與部署。三項資安決策及其代價見 [docs/DECISIONS.md](docs/DECISIONS.md#2026-11-24-資安的三個取捨)。
 
 ## 已落實的縱深防禦
 
@@ -17,7 +17,7 @@ ExitPulse 是公開唯讀服務，無須登入。2026-11-24 審查涵蓋 API、�
 
 ### 容器、密鑰與供應鏈
 - **最小權限容器與網路隔離**：API 以非 root 的 `app` 身分（數字 UID）執行，移除所有 Linux capability 並禁止提權。Caddy 檔案系統唯讀。資料庫不對外開埠，網頁容器僅綁定 `127.0.0.1`。
-- **密鑰管理**：`.env` 與 `data/` 不進版本庫，`deploy/install.sh` 以 `openssl rand` 產生密碼並將 `.env` 權限設為 `600`。整份 git 歷史經掃描確認沒有金鑰、私鑰或 token。
+- **密鑰管理**：`.env` 與 `data/` 不進版本庫，`deploy/install.sh` 以 `openssl rand` 產生密碼並將 `.env` 權限設為 `600`。整份 git 歷史經掃描確認沒有金鑰、私鑰或 token，只有本機開發用的預設密碼（見待改善項目）。
 - **CI 與相依套件鎖定**：GitHub Actions 外部元件一律固定到 commit SHA，`requirements.lock` 記錄通過 `pip-audit` 檢查的版本與 PyPI 官方 SHA-256 雜湊，Docker 建置與 CI 皆以 `--require-hashes --no-deps` 嚴格驗證安裝。資料匯入工具與告警 webhook 只接受 `https`。
 
 ## 弱點掃描紀錄（2026-11-24）

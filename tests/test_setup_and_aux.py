@@ -3,6 +3,9 @@ from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sys
+import ssl
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -239,6 +242,51 @@ class AuxiliaryYearsTests(unittest.TestCase):
 
 
 class NotifyTests(unittest.TestCase):
+    def test_invalid_webhook_does_not_mask_the_original_failure(self):
+        with patch.dict(os.environ, {'EXITPULSE_ALERT_WEBHOOK': 'http://invalid.local'}, clear=True):
+            self.assertFalse(notify.send_alert('更新失敗', '資料格式錯誤'))
+
+    @unittest.skipUnless(shutil.which('openssl'), 'openssl required for local TLS listener')
+    def test_aux_failure_reaches_local_https_webhook(self):
+        received = []
+
+        class Receiver(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                self.send_response(204)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        with TemporaryDirectory() as workdir, HTTPServer(('127.0.0.1', 0), Receiver) as server:
+            key, cert = (Path(workdir) / name for name in ('key.pem', 'cert.pem'))
+            config = Path(workdir) / 'openssl.cnf'
+            config.write_text('[req]\ndistinguished_name=dn\n[dn]\n', encoding='ascii')
+            subprocess.run(['openssl', 'req', '-config', str(config), '-x509', '-newkey', 'rsa:2048', '-nodes',
+                            '-keyout', str(key), '-out', str(cert), '-days', '1',
+                            '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1'],
+                           check=True, capture_output=True)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            env = {'EXITPULSE_ALERT_WEBHOOK': f'https://127.0.0.1:{server.server_port}/',
+                   'SSL_CERT_FILE': str(cert), 'NO_PROXY': '*'}
+            try:
+                with (patch.dict(os.environ, env, clear=True),
+                      patch.object(sys, 'argv', ['update_auxiliary.py', '--year', '2026', '--skip-station-info']),
+                      patch.object(update_auxiliary, 'update_holiday', return_value=False),
+                      patch.object(update_auxiliary, 'update_district_population', side_effect=OSError('offline'))):
+                    update_auxiliary.main()
+            finally:
+                server.shutdown()
+                worker.join()
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0]['title'], 'ExitPulse 輔助資料更新失敗')
+            self.assertIn('未更新：行政區人口', received[0]['text'])
+
     def test_send_alert_skips_cleanly_when_unconfigured(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(notify.send_alert('Test', 'Msg'))

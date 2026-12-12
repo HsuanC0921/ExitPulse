@@ -47,16 +47,16 @@ def send_alert(title: str, message: str, timeout: float = 8.0) -> bool:
         try:
             _post_json(webhook, payload, timeout=timeout)
             sent = True
-        except (urllib.error.URLError, OSError) as exc:
-            print(f'[notify] webhook failed: {exc}', file=sys.stderr)
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            print(f'[notify] webhook failed: {type(exc).__name__}', file=sys.stderr)
 
     if tg_token and tg_chat:
         try:
             tg_url = f'https://api.telegram.org/bot{tg_token}/sendMessage'
             _post_json(tg_url, {'chat_id': tg_chat, 'text': payload['text']}, timeout=timeout)
             sent = True
-        except (urllib.error.URLError, OSError) as exc:
-            print(f'[notify] telegram failed: {exc}', file=sys.stderr)
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            print(f'[notify] telegram failed: {type(exc).__name__}', file=sys.stderr)
 
     return sent
 

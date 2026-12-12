@@ -2,6 +2,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, ViewEncapsulation, afterNextRender, afterRenderEffect, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { autoRetry } from './auto-retry';
 import { watchDeviceProfile } from './device-profile';
+import { MatButton } from '@angular/material/button';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { moveControls } from './control-motion';
 import { MotionPreference } from './motion-preference';
 import { dotScaleAt, drawRankLink, installRankLink, zoomScaled } from './rank-map-link';
@@ -44,13 +46,14 @@ type Stop = { properties: { name: string; lines: string; colors: string }; geome
 type Line = { code: string; name: string; color: string };
 type Mode = 'volume' | 'direction' | 'time';
 type MapPanel = 'station' | 'route' | 'rank' | 'tower' | 'legend';
+type MapMenu = 'place' | 'collection' | 'layers' | 'legend' | 'more';
 type Stream = { key: string; label: string; daily: number; color: string; dashed: boolean; emphasis?: number; path: [number, number][] };
 type Place = { name: string; area: string; address?: string; category?: string; lng: number; lat: number };
 
 const OD_STATION_LABEL_SIZE = 15;
 
 @Component({
-  selector: 'app-root', imports: [DecimalPipe, NgTemplateOutlet, Explore, MobileShell, TimePlayer, Hint, Brand, FirstQuery, StationPreview, About, PairDetail],
+  selector: 'app-root', imports: [DecimalPipe, NgTemplateOutlet, MatButton, MatSlideToggle, Explore, MobileShell, TimePlayer, Hint, Brand, FirstQuery, StationPreview, About, PairDetail],
   encapsulation: ViewEncapsulation.None, templateUrl: './radar.html', styleUrls: ['./map-tools.css', './mobile-map.css', './radar.css', './radar-responsive.css', './hour-chart.css', './interface-motion.css'],
   changeDetection: ChangeDetectionStrategy.OnPush, host: {
     '[attr.data-theme]': 'theme()',
@@ -67,6 +70,7 @@ export class Radar implements OnDestroy {
   readonly detailView = viewChild(PairDetail);
   readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
   readonly placeMenu = viewChild.required<ElementRef<HTMLDetailsElement>>('placeMenu');
+  private readonly viewControls = viewChild.required<ElementRef<HTMLElement>>('viewControls');
   readonly placeInput = viewChild.required<ElementRef<HTMLInputElement>>('placeInput');
   readonly lineList = Object.keys(LINES);
   readonly lineNames = LINES;
@@ -112,7 +116,8 @@ export class Radar implements OnDestroy {
     && this.view() === 'pairs' && !this.showResults() && !this.selectedMapStation());
   private readonly firstQuery = viewChild(FirstQuery);
   /** 首屏卡片展開時它就是唯一入口；收起後才露出比較條件，免得同一個動作出現兩次。 */
-  readonly firstQueryOpen = computed(() => this.showFirstQuery() && !this.firstQuery()?.collapsed());
+  readonly firstQueryOpen = computed(() => this.showFirstQuery() && !this.firstQuery()?.collapsed()
+    && (!this.phone() || this.mobilePage() === 'map'));
   readonly firstQueryStations = computed(() => {
     const availability = this.availability();
     return this.pairStations().filter(name => !availability || availability[name]?.months.length).map(name => ({
@@ -253,11 +258,28 @@ export class Radar implements OnDestroy {
     if (workspace) moveControls(workspace, selector, this.injector);
   }
   readonly mapMoving = signal(false);
-  readonly openMenu = signal<'place' | 'collection' | 'layers' | null>(null);
-  setMenu(name: 'place' | 'collection' | 'layers', open: boolean) {
-    if (open) this.openMenu.set(name); else if (this.openMenu() === name) this.openMenu.set(null);
+  readonly cameraExpanded = signal(false);
+  toggleCameraTools() {
+    const expand = !this.cameraExpanded();
+    this.mobileShell()?.viewMenu.set(false);
+    this.closeMenus();
+    this.cameraExpanded.set(expand);
+  }
+  closeCameraTools() {
+    if (!this.cameraExpanded()) return;
+    this.cameraExpanded.set(false);
+    this.viewControls().nativeElement.querySelector<HTMLButtonElement>('.camera-toggle')?.focus({ preventScroll: true });
+  }
+  readonly openMenu = signal<MapMenu | null>(null);
+  /** One toolbar menu at a time: opening one closes the others. */
+  setMenu(name: MapMenu, open: boolean, menu: HTMLDetailsElement) {
+    if (!open) { if (this.openMenu() === name) this.openMenu.set(null); return; }
+    this.cameraExpanded.set(false);
+    for (const other of menu.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]') ?? []) if (other !== menu) other.open = false;
+    this.openMenu.set(name);
   }
   closeMenus(restoreFocus = false) {
+    this.cameraExpanded.set(false);
     for (const el of this.placeMenu().nativeElement.closest('.map-tools')?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]') ?? []) {
       el.open = false;
       if (restoreFocus) el.querySelector('summary')?.focus();
@@ -609,6 +631,11 @@ export class Radar implements OnDestroy {
   get reducedMotion() { return this.motion.reduced(); }
 
   constructor() {
+    // 地圖選單只屬於地圖頁：切到分析、條件或詳情時一律收起，回地圖時不殘留
+    effect(() => {
+      if (!this.phone()) this.cameraExpanded.set(false);
+      if (this.mobilePage() !== 'map') untracked(() => this.closeMenus());
+    });
     autoRetry(() => this.error(), () => this.retryInitialLoad());
     autoRetry(() => this.profileError(), () => this.retryProfile());
     // 收藏連結讀進 pendingImport 後就把 # 拿掉，重新整理不會再問一次
@@ -637,26 +664,37 @@ export class Radar implements OnDestroy {
       this.focusedFlow();
       this.selectedMapStation();
       this.showFirstQuery();
+      this.barHidden();
+      this.basemap();
       if (!workspace || !this.phone()) return;
       const docks = Array.from(workspace.querySelectorAll(
         '.mobile-overview, .panel-body app-first-query, app-time-player, .flow-preview, .station-preview',
       ));
       const overview = workspace.querySelector<HTMLElement>('.mobile-overview');
+      const controls = workspace.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+      const tools = workspace.querySelector<HTMLElement>('.map-tools');
+      const nav = workspace.querySelector<HTMLElement>('.mobile-nav');
       const positionControls = () => {
         const { bottom } = workspace.getBoundingClientRect();
         const timeline = workspace.querySelector('app-time-player')?.getBoundingClientRect();
-        const timelineLift = timeline?.height && timeline.bottom > bottom - 96 ? bottom - timeline.top : 0;
+        const dockEdge = bottom - (nav?.offsetHeight ?? 0) - 32;
+        const timelineLift = timeline?.height && timeline.bottom > dockEdge ? bottom - timeline.top : 0;
         let lift = 0;
         for (const dock of docks) {
           const rect = dock.getBoundingClientRect();
           if (!rect.height) continue;
           if (dock.matches('.flow-preview') && timelineLift) {
             lift = Math.max(lift, timelineLift + rect.height + 24);
-          } else if (rect.bottom > bottom - 96) {
+          } else if (rect.bottom > dockEdge) {
             lift = Math.max(lift, bottom - rect.top + 12);
           }
         }
+        // 逐時資料到齊後卡片可能長高，先保留上下間隔，再判斷能否放下整組控制。
+        const toolsBottom = tools?.getBoundingClientRect().bottom ?? 0;
+        const controlsGap = window.innerHeight <= 500 ? -8 : 8;
+        const crowded = !!timelineLift && bottom - lift < toolsBottom + controlsGap + (controls?.offsetHeight ?? 0);
         const overviewHeight = `${overview?.offsetHeight ?? 0}px`;
+        workspace.classList.toggle('timeline-crowded', crowded);
         if (workspace.style.getPropertyValue('--overview-height') !== overviewHeight) {
           workspace.style.setProperty('--overview-height', overviewHeight);
         }
@@ -667,6 +705,8 @@ export class Radar implements OnDestroy {
       };
       const observer = new ResizeObserver(positionControls);
       observer.observe(workspace);
+      if (controls) observer.observe(controls);
+      if (nav) observer.observe(nav);
       docks.forEach(dock => observer.observe(dock));
       onCleanup(() => observer.disconnect());
     } });
@@ -725,6 +765,7 @@ export class Radar implements OnDestroy {
     if (document.querySelector('dialog[open]')) return; // 對話框開著時，鍵盤交給對話框
     const target = e.target instanceof HTMLElement ? e.target : null;
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || !!target?.isContentEditable;
+    if (e.key === 'Escape' && this.cameraExpanded()) { e.preventDefault(); this.closeCameraTools(); return; }
     if (e.key === 'Escape' && this.mapFullscreen()) {
       if (!document.fullscreenElement) { e.preventDefault(); void this.toggleMapFullscreen(); }
       return;
@@ -737,16 +778,25 @@ export class Radar implements OnDestroy {
     if (e.key === 'Escape' && this.phone() && this.mobilePage() === 'conditions') { this.showResults() ? this.showMobileList() : this.showMobileMap(); return; }
     if (e.isComposing || typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '[' && !this.phone()) { e.preventDefault(); this.togglePanelOpen(); return; }
-    if (e.key === '/') {
+    if (e.key === '/' && !this.mapOnly() && !this.mapFullscreen()) {
       e.preventDefault();
       this.panelOpen.set(true);
       if (this.view() === 'pairs') {
-        if (this.showFirstQuery()) { this.firstQuery()?.focusInput(); return; }
+        if (this.showFirstQuery()) {
+          if (this.phone()) this.mobilePage.set('map');
+          this.firstQuery()?.focusInput();
+          return;
+        }
         if (this.showResults()) {
+          if (this.phone()) this.showMobileList();
           this.toolsOpen.set(true);
-          afterNextRender(() => this.searchInput()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
+          afterNextRender(() => this.searchInput()?.nativeElement.focus(), { injector: this.injector });
         }
         return;
+      }
+      if (this.phone()) {
+        if (this.view() === 'station') this.editMobileConditions();
+        else this.showMobileList();
       }
       this.explore()?.focusSearch();
       return;
@@ -970,6 +1020,8 @@ export class Radar implements OnDestroy {
       map.getCanvas().setAttribute('aria-label', '捷運人流地圖，方向鍵平移，加減鍵縮放');
       this.elevatedFlow = new r3d.ElevatedFlow(map);
       map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+      const viewControls = this.viewControls().nativeElement;
+      map.addControl({ onAdd: () => viewControls, onRemove: () => viewControls.remove() }, 'bottom-right');
       map.on('zoom', () => { if (this.entrancePins.size) this.spreadEntrances(); });
       map.on('zoomend', () => {
         if (this.tower3d()) { this.drawTowers(); this.drawElevatedStreams(); }
@@ -1682,13 +1734,13 @@ export class Radar implements OnDestroy {
 
   locateMe() {
     if (this.geoBusy()) return;
+    if (this.toolsCollapsed()) this.toggleTools();
+    this.placeMenu().nativeElement.open = true;
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      this.placeMenu().nativeElement.open = true;
       this.placeMessage.set('目前瀏覽器不支援定位，請改用上方搜尋。');
       return;
     }
     this.geoBusy.set(true);
-    this.placeMenu().nativeElement.open = true;
     this.placeMessage.set('正在取得目前位置…');
     navigator.geolocation.getCurrentPosition(
       pos => {
@@ -1785,6 +1837,7 @@ export class Radar implements OnDestroy {
     this.placeQuery.set(query);
     this.places.set([]);
     this.placeMessage.set('');
+    if (this.toolsCollapsed()) this.toggleTools();
     this.placeMenu().nativeElement.open = true;
     afterNextRender(() => this.placeInput().nativeElement.focus(), { injector: this.injector });
     if (query.length >= 2) void this.searchPlaces();
@@ -2260,6 +2313,7 @@ export class Radar implements OnDestroy {
   }
 
   choose(result: Result, moveFocus = true) {
+    this.rememberList();
     if (document.activeElement instanceof HTMLElement && !this.selected()) this.returnFocus = document.activeElement;
     const opening = !this.selected();
     if (this.tower3d() && this.lowAngle()) {
@@ -2468,6 +2522,7 @@ export class Radar implements OnDestroy {
       this.detailWide.set(false);
       this.selected.set(null); this.profile.set(null); this.profileRequest++;
       this.mobilePage.set('list');
+      this.restoreList();
     }, () => this.redraw(true));
     const target = this.returnFocus;
     this.returnFocus = undefined;
@@ -2501,6 +2556,26 @@ export class Radar implements OnDestroy {
     this.conditionsOpen.set(!this.conditionsOpen());
     if (this.phone()) { this.mobilePage.set('conditions'); this.conditionsOpen.set(true); }
   }
+  private readingPosition?: { key: string; top: number };
+  private resultKey() {
+    const explorer = this.explore();
+    return this.view() === 'pairs'
+      ? [this.view(), ...this.summary(), this.sortKey(), this.sortReverse(), this.query(), this.lineFilter()].join('|')
+      : [this.view(), explorer?.station(), explorer?.periodText(), explorer?.activeSection()].join('|');
+  }
+  private rememberList() {
+    if (!this.phone() || this.mobilePage() !== 'list') return;
+    const panel = document.getElementById('panel-body');
+    if (panel) this.readingPosition = { key: this.resultKey(), top: panel.scrollTop };
+  }
+  private restoreList() {
+    const saved = this.readingPosition;
+    if (!this.phone() || !saved || this.explore()?.selectedRank()) return;
+    afterNextRender(() => {
+      if (this.mobilePage() !== 'list' || this.resultKey() !== saved.key) return;
+      document.getElementById('panel-body')?.scrollTo({ top: saved.top, behavior: 'instant' });
+    }, { injector: this.injector });
+  }
   showMobileList() {
     this.explore()?.stopPlayback();
     this.panelOpen.set(true);
@@ -2520,9 +2595,9 @@ export class Radar implements OnDestroy {
     const previous = this.selectedMapStation();
     if (previous && previous !== station) this.selectMapStation(null);
   }
-  showMobileMap() {
+  showMobileMap(fit = true) {
     this.mobilePage.set('map');
-    requestAnimationFrame(() => this.redraw(!this.explore()?.selectedRank()));
+    requestAnimationFrame(() => this.redraw(fit && !this.explore()?.selectedRank()));
   }
   editMobileConditions() {
     this.explore()?.stopPlayback();
@@ -2534,9 +2609,17 @@ export class Radar implements OnDestroy {
   startHourly() { this.explore()?.startHourly(); this.showMobileMap(); }
   editHourlyDate() { this.explore()?.setUnit('date'); this.showMobileList(); this.explore()?.editing.set('time'); }
   mobileAction(action: MobileAction) {
+    if (action !== 'list') this.rememberList();
+    if (action === 'conditions' && this.mobilePage() !== 'conditions') {
+      afterNextRender(() => document.getElementById('panel-body')?.scrollTo({ top: 0, behavior: 'instant' }), { injector: this.injector });
+    }
     switch (action) {
-      case 'map': this.showMobileMap(); break;
-      case 'list': this.showMobileList(); break;
+      case 'map': this.showMobileMap(this.mobilePage() === 'detail'); break;
+      case 'list':
+        if (this.mobilePage() === 'list') break;
+        this.showMobileList();
+        this.restoreList();
+        break;
       case 'conditions': this.editMobileConditions(); break;
       case 'detail': this.mobilePage.set('detail'); break;
       case 'find': void this.find(); break;
@@ -2548,6 +2631,7 @@ export class Radar implements OnDestroy {
   }
 
   setView(view: 'pairs' | ExploreMode, after?: () => void) {
+    if (view !== this.view()) this.readingPosition = undefined;
     this.freshVisit.set(false);
     this.explore()?.stopPlayback();
     this.showMobileList();
@@ -2992,7 +3076,7 @@ export class Radar implements OnDestroy {
     this.layerOpenHint();
   }
   layerOpenHint() {
-    const el = this.placeMenu().nativeElement.closest('.map-tools')?.querySelector<HTMLDetailsElement>('.layer-menu');
+    const el = this.placeMenu().nativeElement.closest('.map-tools')?.querySelector<HTMLDetailsElement>('.more-menu');
     if (el) {
       if (this.toolsCollapsed()) this.toggleTools();
       el.open = true;

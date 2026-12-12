@@ -1,7 +1,8 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { autoRetry } from './auto-retry';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { MatButton } from '@angular/material/button';
 import { firstValueFrom, shareReplay, switchMap, timer, type Observable, type Subscription } from 'rxjs';
 import {
   DAY_LABELS, NETWORK_EVENTS, maskUncoveredExits, matchingEvents, amount, baselineIndex2017, distanceBands, stationRole, unusualDays, change, classifyStationPersonality, computeStationMetrics, dayName, diff, exploreErrorMessage, growth, hourlySvgPoints, isExitUncovered, networkNetInflow, periodLabel, radialClockPoints, resolveAvailablePeriod, signed, sortNetwork, sortNetworkTable, sortRelationTable, sortRelations, stationRadius, summarizeByLine,
@@ -65,8 +66,16 @@ function hourRangesText(hours: readonly number[] | undefined): string {
   return ranges.map(range => `${String(range.start).padStart(2, '0')}–${String(range.end).padStart(2, '0')}`).join('、') + ' 點';
 }
 
+/** 「出站比進站少 112 人次（−0.1%）」：兩個數值的差，讓長條上看不出的差距有確切讀數。 */
+function gapNote(now: number | null | undefined, before: number | null | undefined, subject: string): string | null {
+  if (now == null || before == null) return null;
+  const d = Math.round(now - before), g = growth(now, before);
+  if (d === 0) return `${subject.replace('比', '與')}相同`;
+  return `${subject}${d > 0 ? '多' : '少'} ${Math.abs(d).toLocaleString('zh-TW')} 人次${g == null ? '' : `（${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}%）`}`;
+}
+
 @Component({
-  selector: 'app-explore', imports: [DecimalPipe, NgTemplateOutlet, Hint, MonthCalendar, OdMatrix, AnimatedCount, RankChart, ExploreCoverage], templateUrl: './explore.html', styleUrls: ['./explore.css', './rank-link.css'],
+  selector: 'app-explore', imports: [DecimalPipe, NgTemplateOutlet, MatButton, Hint, MonthCalendar, OdMatrix, AnimatedCount, RankChart, ExploreCoverage], templateUrl: './explore.html', styleUrls: ['./explore.css', './explore-result.css', './explore-sections.css', './explore-responsive.css', './explore-insights.css', './rank-link.css'],
   changeDetection: ChangeDetectionStrategy.OnPush, encapsulation: ViewEncapsulation.None,
 })
 export class Explore implements OnDestroy {
@@ -239,6 +248,19 @@ export class Explore implements OnDestroy {
     if (this.mode() === 'network' && s === 'hours') return 'list';
     if (this.mode() === 'station' && (s === 'matrix' || s === 'leaders' || s === 'coverage')) return 'list';
     return s;
+  });
+  readonly sectionGuide = computed(() => {
+    switch (this.activeSection()) {
+      case 'list':
+        if (this.mode() === 'network') return this.networkMetric() === 'net' ? '哪些站進出人次相差最多？' : '各站的進出人次是多少？';
+        return this.direction() === 'outbound' ? '大家從這站搭到哪裡？' : '到這站下車的人從哪裡來？';
+      case 'hours': return '哪個時段人最多？';
+      case 'days': return '這個月每天有多少人搭車？';
+      case 'years': return '歷年的人次怎麼變？';
+      case 'matrix': return '從哪一站搭到哪一站？';
+      case 'leaders': return '哪些車站名列前茅？';
+      case 'coverage': return '這些數字涵蓋哪些日期和車站？';
+    }
   });
   readonly sectionIndex = computed(() => this.sections().findIndex(([key]) => key === this.activeSection()));
   readonly tableRelations = computed(() => sortRelationTable(this.relations(), this.relTableCol(), this.tableDir()));
@@ -515,11 +537,14 @@ export class Explore implements OnDestroy {
     const row = rows.find(row => row.station === this.linkedRank()) ?? rows[0];
     if (!row) return null;
     const compare = this.mode() === 'station' ? this.stationAnswer()?.compare : this.networkAnswer()?.compare;
-    const bars = 'daily' in row
-      ? [{ label: '本期', value: row.daily }, ...(compare ? [{ label: '對照', value: row.compareDaily ?? null }] : [])]
-      : [{ label: '進站', value: row.entries }, { label: '出站', value: row.exits, empty: row.exitCovered === false ? '資料不足' : '無紀錄' },
-        ...(compare ? [{ label: '對照進站', value: row.compareEntries ?? null }] : [])];
-    return { station: row.station, bars, scale: this.rankChartScale() };
+    const bars: RankChartData['bars'] = 'daily' in row
+      ? [{ label: '本期', value: row.daily }, ...(compare ? [{ label: '對照', value: row.compareDaily ?? null, tone: 'compare' as const }] : [])]
+      : [{ label: '進站', value: row.entries }, { label: '出站', value: row.exits, empty: row.exitCovered === false ? '資料不足' : '無紀錄', tone: 'alt' as const },
+        ...(compare ? [{ label: '對照進站', value: row.compareEntries ?? null, tone: 'compare' as const }] : [])];
+    const notes = 'daily' in row
+      ? [gapNote(row.daily, compare ? row.compareDaily : null, '比對照')]
+      : [gapNote(row.exitCovered === false ? null : row.exits, row.entries, '出站比進站'), gapNote(row.entries, compare ? row.compareEntries : null, '進站比對照')];
+    return { station: row.station, bars, scale: this.rankChartScale(), notes: notes.filter((n): n is string => !!n) };
   });
   readonly lineSummaries = computed(() => {
     const a = this.networkAnswer(), openings = this.catalog()?.lineOpenings;
@@ -692,8 +717,16 @@ export class Explore implements OnDestroy {
   });
 
   private readonly http = inject(HttpClient);
+  private readonly trendStrip = viewChild<ElementRef<HTMLElement>>('trendStrip');
 
   constructor() {
+    // The month strip starts at 2017; when it appears, bring the selected month into view (horizontally only, so the panel does not jump).
+    afterRenderEffect(() => {
+      const strip = this.trendStrip()?.nativeElement, picked = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!strip || !picked) return;
+      const s = strip.getBoundingClientRect(), p = picked.getBoundingClientRect();
+      strip.scrollLeft += p.left - s.left - (s.width - p.width) / 2;
+    });
     autoRetry(() => !!this.failure() && this.failureRetryable() && !this.loading(), () => this.retry());
     autoRetry(() => this.calendarFailure(), () => this.retryCalendar());
     autoRetry(() => this.trendFailure(), () => this.retryTrend());
@@ -757,12 +790,8 @@ export class Explore implements OnDestroy {
       });
     });
     effect(onCleanup => {
-      const r = this.request(), months = this.availableMonths(), pending = this.availability() == null && this.mode() === 'station';
-      if (!pending && !this.unavailable() && !this.sameAsCompare() && months.includes(r.params['period'].slice(0, 7))
-          && (r.params['period'].length !== 10 || r.params['period'] >= this.firstDate())
-          && (!r.params['compare'] || (months.includes(r.params['compare'].slice(0, 7))
-            && (r.params['compare'].length !== 10 || r.params['compare'] >= this.firstDate())))) {
-        untracked(() => this.load(r));
+      if (this.loadKey()) {
+        untracked(() => this.load(this.request()));
         onCleanup(() => this.activeRequest?.unsubscribe());
       } else {
         this.clearPrefetch();
@@ -814,12 +843,23 @@ export class Explore implements OnDestroy {
       if (this.mode() !== 'network') { this.pendingSearchFocus.set(false); return; }
       if (this.activeSection() === 'list' && this.networkAnswer() && !this.listCollapsed() && this.toolsOpen()) {
         this.pendingSearchFocus.set(false);
-        afterNextRender(() => this.host.querySelector<HTMLInputElement>('.tools input[type="search"]')?.focus({ preventScroll: true }), { injector: this.injector });
+        afterNextRender(() => this.host.querySelector<HTMLInputElement>('.tools input[type="search"]')?.focus(), { injector: this.injector });
       }
     });
   }
 
   // ----- Query plumbing -----
+  /** The query to load, or null while it cannot be answered. Being a string, it only changes when the query does,
+   *  so a refreshed month list or station coverage does not cancel and resend the request already in flight. */
+  private readonly loadKey = computed(() => {
+    const r = this.request(), months = this.availableMonths(), pending = this.availability() == null && this.mode() === 'station';
+    return !pending && !this.unavailable() && !this.sameAsCompare() && months.includes(r.params['period'].slice(0, 7))
+      && (r.params['period'].length !== 10 || r.params['period'] >= this.firstDate())
+      && (!r.params['compare'] || (months.includes(r.params['compare'].slice(0, 7))
+        && (r.params['compare'].length !== 10 || r.params['compare'] >= this.firstDate())))
+      ? this.requestKey(r) : null;
+  });
+
   private requestKey(r: ExploreRequest) {
     return r.url + '?' + new URLSearchParams(r.params).toString();
   }
@@ -1166,18 +1206,18 @@ export class Explore implements OnDestroy {
       this.conditionsOpen.set(true);
       this.editing.set('station');
       this.stationSearchError.set('');
-      afterNextRender(() => this.host.querySelector<HTMLInputElement>('#editor-station input[type="search"]')?.focus({ preventScroll: true }), { injector: this.injector });
+      afterNextRender(() => this.host.querySelector<HTMLInputElement>('#editor-station input[type="search"]')?.focus(), { injector: this.injector });
       return;
     }
     if (this.section() === 'coverage') {
-      afterNextRender(() => this.host.querySelector<HTMLInputElement>('.coverage-search input[type="search"]')?.focus({ preventScroll: true }), { injector: this.injector });
+      afterNextRender(() => this.host.querySelector<HTMLInputElement>('.coverage-search input[type="search"]')?.focus(), { injector: this.injector });
       return;
     }
     if (this.section() !== 'list') this.section.set('list');
     this.listCollapsed.set(false);
     this.toolsOpen.set(true);
     if (this.networkAnswer()) {
-      afterNextRender(() => this.host.querySelector<HTMLInputElement>('.tools input[type="search"]')?.focus({ preventScroll: true }), { injector: this.injector });
+      afterNextRender(() => this.host.querySelector<HTMLInputElement>('.tools input[type="search"]')?.focus(), { injector: this.injector });
     } else {
       this.pendingSearchFocus.set(true);
     }

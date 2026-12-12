@@ -47,6 +47,9 @@ export class FirstQuery {
   readonly latestMonth = input<string>('');
   readonly chooseStation = output<string>();
   readonly findPlace = output<string>();
+  readonly pending = input(false);
+  readonly failure = input('');
+  readonly showNetwork = output<void>();
   readonly comparePairs = output<void>();
   readonly choosePreset = output<FirstQueryPreset>();
   readonly presets = DEFAULT_PRESETS;
@@ -89,9 +92,13 @@ export class FirstQuery {
     if (e.key === 'Escape' && this.query()) {
       e.preventDefault();
       e.stopPropagation();
-      this.query.set('');
-      this.activeIndex.set(0);
+      this.clearSearch();
     }
+  }
+
+  clearSearch() {
+    this.onInput('');
+    this.stationInput()?.nativeElement.focus();
   }
 
   focusInput() {
@@ -99,7 +106,7 @@ export class FirstQuery {
       this.collapsed.set(false);
       writeFold('panel.first-query', false);
     }
-    afterNextRender(() => this.stationInput()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
+    afterNextRender(() => this.stationInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   select(station: FirstQueryStation) {

@@ -66,7 +66,7 @@
           <div class="field"><span>日期類型</span><div class="segmented inline small day-types" role="group" aria-label="日期類型">@for (d of dayTypes; track d) { <button type="button" [attr.aria-pressed]="days() === d" (click)="days.set(d)">{{ dayLabels[d] }}</button> }</div></div>
         }
         <div class="field"><span>進站時段</span><div class="segmented inline small bands" role="group" aria-label="進站時段">@for (b of bands; track b[0]) { <button type="button" [attr.aria-pressed]="band() === b[0]" (click)="band.set(b[0])">{{ b[1] }}</button> }</div></div>
-        <button type="button" class="done" (click)="editing.set(null)">完成</button>
+        <button mat-flat-button type="button" class="done" (click)="editing.set(null)">完成</button>
       </div>
     }
   </div>
@@ -98,7 +98,7 @@
             }
           </div>
         }
-        <button type="button" class="done" (click)="editing.set(null)">完成</button>
+        <button mat-flat-button type="button" class="done" (click)="editing.set(null)">完成</button>
       </div>
     }
   </div>
@@ -117,9 +117,9 @@
               <option value="" [selected]="!peerStation()">不比對</option>
               @for (s of allStations(); track s) { <option [value]="s" [selected]="peerStation() === s" [disabled]="s === station() || stationUnavailable(s)">{{ s }}</option> }
             </select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label>
-            @if (peerStation()) { <button type="button" class="peer-swap" (click)="swapPeer()">對調兩站</button> }
+            @if (peerStation()) { <button mat-stroked-button type="button" class="peer-swap" (click)="swapPeer()">對調兩站</button> }
           </div>
-          <button type="button" class="done" (click)="editing.set(null)">完成</button>
+          <button mat-flat-button type="button" class="done" (click)="editing.set(null)">完成</button>
         </div>
       }
     </div>
@@ -139,7 +139,7 @@
 }
 <div class="query-feedback" [class.failed]="failure() || sameAsCompare()" [hidden]="!sameAsCompare() && !loading() && !failure()">
   <span role="status">{{ sameAsCompare() ? '請選不同的對照時間' : loading() ? '查詢中…' : failure() }}@if ((loading() || failure()) && (stationAnswer() || networkAnswer())) { <small>目前顯示上次結果</small> }</span>
-  @if (failure() && !sameAsCompare()) { <button type="button" class="retry-inline" (click)="retry()">重新查詢</button> }
+  @if (failure() && !sameAsCompare()) { <button mat-button type="button" class="retry-inline" (click)="retry()">重新查詢</button> }
 </div>
 
 <div class="explore-result" [class.busy]="loading()" [attr.aria-busy]="loading()">
@@ -239,8 +239,10 @@
     </details>
   }
 
+  <div class="explore-sections">
   @if (headline()) {
     <div class="section-bar">
+      <p class="section-guide" aria-live="polite">{{ sectionGuide() }}</p>
       <div class="segmented section-tabs motion-tabs" role="group" aria-label="結果內容" [style.--n]="sections().length" [style.--tab-index]="sectionIndex()">
         @for (t of sections(); track t[0]) { <button type="button" [attr.aria-pressed]="activeSection() === t[0]" [title]="t[0] === 'list' ? (mode() === 'station' ? '往來站：與本站直接起訖的對方車站，不含轉乘經過' : '各站：全線各車站進站與出站人次') : ''" (click)="section.set(t[0])">{{ t[1] }}</button> }
       </div>
@@ -258,7 +260,7 @@
             <button type="button" [attr.aria-pressed]="hourSide() === 'both'" (click)="hourSide.set('both')">進出對照</button>
             <button type="button" [attr.aria-pressed]="hourSide() === 'clock'" (click)="hourSide.set('clock')">環形指紋</button>
           </div>
-          <button type="button" class="export" (click)="exportCsv('hourly')" [disabled]="loading() || !!failure() || sameAsCompare()">匯出逐時表格</button>
+          <button mat-stroked-button type="button" class="export" (click)="exportCsv('hourly')" [disabled]="loading() || !!failure() || sameAsCompare()">匯出逐時表格</button>
         </div>
       </div>
       @if (h.busiestValue != null) {
@@ -363,7 +365,7 @@
           <button type="button" [attr.aria-pressed]="trendView() === 'sameMonth'" (click)="trendView.set('sameMonth')">同月跨年</button>
           <button type="button" [attr.aria-pressed]="trendView() === 'line'" (click)="trendView.set('line')">走勢線</button>
         </div>
-        <button type="button" class="export" (click)="exportCsv('trend')">匯出趨勢表格</button>
+        <button mat-stroked-button type="button" class="export" (click)="exportCsv('trend')">匯出趨勢表格</button>
       </div>
     </div>
     @if (trendView() === 'sameMonth') {
@@ -392,7 +394,7 @@
         <p class="hint">@for (ms of t.milestones; track ms.month) { <span>{{ ms.month }} {{ ms.label }}</span>@if (!$last) { <span> · </span> } }</p>
       }
     } @else {
-      <div class="trend" role="group" aria-label="選擇月份">
+      <div #trendStrip class="trend" role="group" aria-label="選擇月份">
         @for (m of t.months; track m.month) {
           <button type="button" class="month" [class.year]="m.year" [class.none]="m.height == null" [attr.aria-pressed]="unit() === 'month' && m.month === month()"
             [disabled]="m.height == null" [title]="m.month + (m.entries == null ? ' 沒有資料' : ' 每日 ' + (m.entries | number:'1.0-0') + ' 人次') + (m.milestone ? ' · ' + m.milestone : '')" [attr.aria-label]="(m.mark ? m.mark + ' ' : m.year ? m.month.slice(0, 4) + ' ' : '') + (+m.month.slice(5)) + '月，' + m.month + (m.entries == null ? ' 沒有資料' : ' 每日 ' + (m.entries | number:'1.0-0') + ' 人次') + (m.milestone ? '，' + m.milestone : '')" (click)="pickMonth(m.month)">
@@ -768,6 +770,7 @@
     }
   }
 
+</div>
 </div>
 
 <ng-template #resultTools let-answer="answer" let-count="count" let-cardLabel="cardLabel">

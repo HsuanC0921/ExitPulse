@@ -3,8 +3,11 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 export type RankChartData = {
   station: string;
-  bars: { label: string; value: number | null; empty?: string }[];
+  /** tone: main 主要數值、alt 同期另一項（出站）、compare 對照期。 */
+  bars: { label: string; value: number | null; empty?: string; tone?: 'main' | 'alt' | 'compare' }[];
   scale: number;
+  /** 長條共用從 0 起的尺度，相近的數值看不出差別，差多少直接寫出來。 */
+  notes?: string[];
 };
 
 @Component({

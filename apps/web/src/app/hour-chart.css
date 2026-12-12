@@ -1,5 +1,5 @@
 .hours { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: var(--sp-tight); height: 84px; margin-top: 12px; border-bottom: 1px solid var(--rule); background: linear-gradient(var(--rule), var(--rule)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--rule), var(--rule)) 0 50% / 100% 1px no-repeat; }
-.hours .hour { position: relative; display: flex; align-items: flex-end; gap: var(--sp-tight); height: 100%; min-width: 0; border-radius: var(--r-s); transition: background-color .12s; }
+.hours .hour { position: relative; display: flex; align-items: flex-end; gap: var(--sp-tight); height: 100%; min-width: 0; border-radius: var(--r-s); transition: background-color var(--dur-fast) var(--ease-effects); }
 .hours button.hour { padding: 0; border: 0; background: none; min-height: 0; cursor: pointer; font: inherit; }
 .hours button.hour:is(:hover, .active, :focus-visible) { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .hours button.hour:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }

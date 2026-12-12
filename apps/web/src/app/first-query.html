@@ -4,8 +4,8 @@
       <svg viewBox="0 0 24 24"><path d="M9 5h8.5a1 1 0 010 7h-11a1 1 0 000 7H15"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="5" r="3"/></svg>
     </span>
     <div class="first-query-title-wrap">
-      <h2 id="first-query-title">探索臺北捷運人流</h2>
-      <p class="first-query-sub">官方分時旅次統計@if (latestMonth()) { · 收錄至 {{ latestMonth() }} }</p>
+      <h2 id="first-query-title">想查哪一站？</h2>
+      <p class="first-query-sub">臺北捷運旅次@if (latestMonth()) { · 收錄至 {{ latestMonth() }} }</p>
     </div>
     <button type="button" class="first-query-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? '展開查詢卡片' : '收合以露出地圖'" (click)="toggleCollapsed()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="collapsed() ? 'M6 9l6 6 6-6' : 'M18 15l-6-6-6 6'"/></svg>
@@ -14,23 +14,33 @@
 
   @if (!collapsed()) {
   <form class="first-query-search" (submit)="$event.preventDefault(); submit()">
-  <label class="first-query-label" for="first-query-station">搜尋車站名稱或代號</label>
+  <label class="first-query-label" for="first-query-station">輸入車站名稱或代號</label>
+  <div class="station-search-bar">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
   <input
     #stationInput
     id="first-query-station"
     type="search"
     autocomplete="off"
     maxlength="40"
-    placeholder="輸入站名或代號，例如台北車站、BL12"
+    placeholder="台北車站、BL12"
     role="combobox"
     aria-autocomplete="list"
     [attr.aria-expanded]="matches().length > 0"
-    aria-controls="first-query-matches"
+    [attr.aria-controls]="matches().length ? 'first-query-matches' : null"
+    enterkeyhint="search"
     [attr.aria-activedescendant]="matches().length ? 'fq-opt-' + (activeIndex() < matches().length ? activeIndex() : 0) : null"
     [value]="query()"
     (input)="onInput($any($event.target).value)"
     (keydown)="onKeydown($event)"
   >
+  @if (query()) {
+    <button type="button" aria-label="清除搜尋" (click)="clearSearch()">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+    </button>
+  }
+  </div>
+  <span role="status" class="sr-only">{{ matches().length ? '列出 ' + matches().length + ' 個車站，可用方向鍵選擇，按 Enter 查詢' : '' }}</span>
   </form>
 
   @if (matches().length) {
@@ -39,7 +49,7 @@
         <li>
           <button
             type="button"
-            role="option"
+            role="option" tabindex="-1"
             [id]="'fq-opt-' + i"
             [attr.aria-selected]="i === (activeIndex() < matches().length ? activeIndex() : 0)"
             [class.active]="i === (activeIndex() < matches().length ? activeIndex() : 0)"
@@ -60,29 +70,38 @@
       }
     </ul>
   } @else if (query().trim().length >= 1) {
-    <p class="first-query-empty" role="status">沒有符合的車站</p>
+    <p class="first-query-empty" role="status">找不到這個車站。試試站名、站碼，或改用地點搜尋。</p>
   }
 
-  <button class="first-query-place" type="button" (click)="searchPlace()">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
-    @if (query().trim()) { <span>用「{{ query().trim() }}」找附近車站</span> } @else { <span>用地名或景點找附近車站</span> }
-  </button>
-
-  <button class="first-query-compare" type="button" (click)="comparePairs.emit()">
-    <span>跨月比較起訖人流變化</span>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-  </button>
-
-  <div class="first-query-presets" role="group" aria-label="精選城市觀察">
-    <span class="first-query-presets-label">精選城市觀察</span>
-    <div class="first-query-preset-list">
-      @for (preset of presets; track preset.label) {
-        <button type="button" (click)="choosePreset.emit(preset)" [title]="preset.detail">
-          <strong>{{ preset.label }}</strong>
-          <span>{{ preset.detail }}</span>
-        </button>
-      }
-    </div>
+  <ng-content />
+  <div class="query-paths">
+    <button class="first-query-place" type="button" (click)="searchPlace()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span>@if (query().trim()) { 用「{{ query().trim() }}」找附近車站 } @else { 用地名或景點找附近車站 }</span>
+    </button>
+    @if (!query().trim()) {
+      <button class="first-query-compare" type="button" [disabled]="pending()" (click)="comparePairs.emit()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5"/></svg>
+        <span>{{ pending() ? '正在比較兩個月份…' : failure() ? '重新比較兩站' : '哪兩站的往來變化最大？' }}</span>
+      </button>
+      @if (failure()) { <p class="first-query-empty" role="alert">{{ failure() }}</p> }
+      <button class="first-query-network" type="button" (click)="showNetwork.emit()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 18v-7h3v7m3 0V3h3v15m3 0V8h3v10"/></svg>
+        <span>哪一站進站人次最多？</span>
+      </button>
+    }
   </div>
+  @if (!query().trim()) {
+    <details class="first-query-presets">
+      <summary>看看實際例子<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="first-query-preset-list">
+        @for (preset of presets; track preset.label) {
+          <button type="button" [disabled]="pending()" (click)="choosePreset.emit(preset)">
+            <strong>{{ preset.label }}</strong><span>{{ preset.detail }}</span>
+          </button>
+        }
+      </div>
+    </details>
+  }
   }
 </section>

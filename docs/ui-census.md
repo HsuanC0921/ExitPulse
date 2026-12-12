@@ -2,6 +2,8 @@
 
 產生時間：2026-11-18T19:31:30.353Z
 
+這是 Material 3 Expressive 改版前的快照，圓角、字重與互動目標的數值已過時，現況以 DESIGN.md 與 `e2e/m3-tokens.mjs` 為準。
+
 掃描包含 `pairs`、`station`、`network` 三種檢視。手機另檢查 `map`、`analysis`、`conditions` 分頁。視窗寬度為 1440px、768px、390px 和 320px，皆測淺色與深色。
 
 ## 1. Token 階梯外離群值 Top 20

@@ -1,0 +1,27 @@
+/* 車站角色依據、走勢事件線、往來距離分布 */
+.role-basis { margin: 8px 0; font-size: var(--fs-xs); color: var(--ink-2); line-height: var(--lh-body); }
+.role-basis p { margin: 0; }
+.role-basis b { color: var(--ink); }
+.role-basis ul { margin: 2px 0 0; padding-inline-start: 18px; }
+.dual-chart .event-line { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 2; opacity: .7; }
+.dual-legend .swatch.event { width: 0; height: 12px; border-left: 1px dashed var(--ink-2); }
+.distance-bands { margin: 8px 0 12px; font-size: var(--fs-xs); color: var(--ink-2); }
+.distance-bands p { margin: 0 0 6px; line-height: var(--lh-body); }
+.distance-bands p .distance-note { display: block; margin-top: 2px; color: var(--ink-2); font-size: var(--fs-xs); }
+.distance-bands p b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.distance-bar { display: flex; gap: var(--sp-tight); height: 8px; border-radius: var(--r-s); overflow: hidden; }
+.distance-bar i { flex-basis: 0; min-width: 2px; }
+.distance-bands [data-band='0'] { background: color-mix(in srgb, var(--ink) 35%, var(--panel)); }
+.distance-bands [data-band='1'] { background: color-mix(in srgb, var(--ink) 65%, var(--panel)); }
+.distance-bands [data-band='2'] { background: var(--ink); }
+.distance-bands ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: 6px 0 0; padding: 0; list-style: none; }
+.distance-bands li { display: grid; grid-template-columns: 8px 1fr; column-gap: var(--sp-2); align-items: baseline; }
+.distance-bands li > i { width: 8px; height: 8px; border-radius: var(--r-mark); align-self: center; }
+.distance-bands li span { display: flex; flex-direction: column; color: var(--ink); font-weight: var(--weight-action); }
+.distance-bands li span small { color: var(--ink-2); font-weight: var(--weight-body); }
+.distance-bands li b { grid-column: 2; color: var(--ink); font-size: var(--type-ui); font-variant-numeric: tabular-nums; }
+.distance-bands li > small { grid-column: 2; }
+.distance-bands small { font-size: var(--fs-xs); }
+.map-key { margin: 8px 0 2px; }
+.list-title-toggle{display:inline-flex;align-items:center;min-height:var(--target);gap:var(--sp-1);padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.list-title-toggle svg{width: var(--icon-m);height: var(--icon-m);fill:none;stroke:currentColor;stroke-width: var(--icon-stroke)}

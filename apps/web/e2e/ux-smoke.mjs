@@ -101,11 +101,10 @@ async function verifyAbout(browser, baseUrl) {
       await page.goto(baseUrl);
       const collapsed = page.getByRole('button', { name: '展開地圖工具', exact: true });
       if (await collapsed.isVisible()) await collapsed.click();
-      const tools = page.locator('.layer-menu > summary');
-      const about = page.getByRole('button', { name: mobile ? '關於與授權' : '關於', exact: true });
-      if (mobile) await tools.tap();
-      if (mobile) await about.tap();
-      else await about.click();
+      const more = page.locator('.more-menu > summary');
+      const about = page.getByRole('button', { name: '關於與授權', exact: true });
+      if (mobile) { await more.tap(); await about.tap(); }
+      else { await more.click(); await about.click(); }
 
       const dialog = page.getByRole('dialog', { name: '關於 ExitPulse' });
       const versionLabel = dialog.getByText(`版本 ${version}`, { exact: true });
@@ -129,7 +128,8 @@ async function verifyAbout(browser, baseUrl) {
       if (mobile) await dialog.getByRole('button', { name: '關閉' }).tap();
       else await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
-      const opener = mobile ? tools : about;
+      // 「關於與授權」在「更多」選單裡，選單關閉後焦點回到「更多」按鈕
+      const opener = more;
       assert(await opener.evaluate(el => el === document.activeElement), 'Closing About should return focus to its opener');
       if (!mobile) {
         let fail = true;
@@ -143,6 +143,7 @@ async function verifyAbout(browser, baseUrl) {
             await route.fulfill({ response, json: data });
           }
         });
+        await more.click();
         await about.click();
         await dialog.getByRole('alert').waitFor();
         assert(await versionLabel.isVisible(), 'Version remains visible if the notices cannot load');
@@ -151,6 +152,7 @@ async function verifyAbout(browser, baseUrl) {
         await dialog.getByText(intro, { exact: true }).waitFor();
         await dialog.getByRole('button', { name: '關閉' }).click();
         intro = '更新後的資料說明';
+        await more.click();
         await about.click();
         await dialog.getByText(intro, { exact: true }).waitFor();
       }
@@ -389,7 +391,7 @@ async function verifyAbout(browser, baseUrl) {
 
     await lowAngleBtn.click();
     await page.waitForFunction(() => document.querySelector('button.map-angle')?.getAttribute('aria-pressed') === 'true', null, { timeout: 3000 });
-    await page.locator('.map-tools button', { hasText: '全圖' }).first().click();
+    await page.getByRole('button', { name: '回到全圖', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('button.map-angle')?.getAttribute('aria-pressed') === 'false', null, { timeout: 3000 });
 
     console.log('PASS 5: Pairs auto-update, manual swap and 3D lowAngle exit');
@@ -410,12 +412,17 @@ async function verifyAbout(browser, baseUrl) {
       return from !== to && from === reverseTo && to === reverseFrom;
     }, null, { timeout: 5000 });
     await flowbar.getByRole('button', { name: '月份輪播' }).click();
-    await page.locator('.layer-menu > summary').click();
-    const legendGroup = page.locator('.layer-menu .layer-legend');
-    if (await legendGroup.getAttribute('open') === null) await legendGroup.locator('summary').click();
+    // 人流顯示在桌機是獨立選單，手機併在圖層面板裡
+    const legendMenu = (await page.locator('.legend-menu').count()) ? '.legend-menu' : '.layer-menu';
+    await page.locator(legendMenu + ' > summary').click();
+    const legendGroup = page.locator(legendMenu + ' .layer-legend');
     const humanLegend = legendGroup.getByRole('switch', { name: '人流圖例' });
-    if (await humanLegend.isChecked()) await humanLegend.uncheck();
-    await page.locator('.layer-menu > summary').click();
+    if (await humanLegend.isChecked()) {
+      await humanLegend.click();
+      await page.waitForFunction(menu => [...document.querySelectorAll(menu + ' .layer-legend mat-slide-toggle')]
+        .some(toggle => toggle.textContent.trim() === '人流圖例' && toggle.querySelector('[role="switch"]')?.getAttribute('aria-checked') === 'false'), legendMenu);
+    }
+    await page.locator(legendMenu + ' > summary').click();
     const monthButtons = flowbar.locator('button.month-frame');
     assert(await monthButtons.count() === 2, 'Both month controls survive hiding the legend');
     for (const index of [0, 1]) {

@@ -34,3 +34,7 @@ artifacts/
 .agent/
 .collab/
 .impeccable/
+# 外部安裝的 AI 技能，來源見 AGENTS.md
+.agents/skills/angular-official/
+.agents/skills/angular-ui-skills/
+.agents/skills/google-m3-expressive/

@@ -10,7 +10,7 @@
 
 **[線上體驗](https://exitpulse.150-230-109-154.sslip.io)** · [三種檢視](#三種檢視與操作) · [快速開始](#快速開始) · [系統架構](#系統架構) · [AI 開發與驗證](#我如何用-ai-開發並驗證) · [資安現況](#資安現況) · [文件導覽](docs/README.md)
 
-![實站 16:9 桌機淺色：2022-09 與 2026-09 平日早尖峰站對變化比較、可收合右上工具列與流向弧線](docs/images/live-pairs-16x9.png)
+![2.0.0 版 16:9 桌機淺色：2022-09 與 2026-09 平日早尖峰的兩站變化排行、右上工具列與流向弧線](docs/images/live-pairs-16x9.png)
 
 ## 為什麼做 ExitPulse
 
@@ -18,11 +18,11 @@
 
 - **南港 → 南港展覽館**：比較 `2022-09` 與 `2026-09` 平日早尖峰，日均從 `770.7` 增至 `1,594.4` 人次。站卡旁列出周邊設施與 6 公里生活圈現住人口。
 - **國父紀念館**：切到週末或 24 小時「環形指紋」，查看各時段進站分布與自動標出的爆量日。
-- **全線上班日**　選「純工作日」比較各站日均進站人次。這個選項按政府行事曆排除國定假日、納入補班日。
+- **全線上班日**：選「純工作日」比較各站日均進站人次。這個選項按政府行事曆排除國定假日、納入補班日。
 
 ## 三種檢視與操作
 
-桌機版採左面板、右地圖配置（視窗縮至 1100 px 以下展開明細不重疊），手機版以頂欄切換分頁、可摺疊浮層並支援加入主畫面。
+桌機版是左面板、右地圖，視窗縮到 1100px 以下時，展開的明細也不會重疊。手機版用底部導覽切換地圖、分析與條件，頂欄切換檢視模式，浮層可以收合，也能加入主畫面。
 
 | 檢視模式 | 看什麼 | 核心操作與分析 |
 | --- | --- | --- |
@@ -32,7 +32,9 @@
 
 三種模式都支援網址同步及 `?embed=1` 嵌入，也可直接匯出 `1200×630` PNG 分享圖卡與 Excel 可讀的 UTF-8 BOM CSV。
 
-底圖可即時切換 OpenFreeMap「簡潔／詳圖」與國土測繪中心「臺灣地圖」。地圖也提供 3D 立體地標視角、Photon 地名搜尋、日出日落漸變時間軸及車站出口沿革圖釘。
+在首頁輸入站名或站碼，從候選清單選站。若只知道景點名稱，輸入後按「找附近車站」即可帶入原文。也可以直接選「哪兩站的往來變化最大？」或「哪一站進站人次最多？」。想先試一筆查詢，可展開「看看實際例子」。
+
+地圖右上的工具列分成找地點、收藏、圖層、人流與「更多」，定位、回到全圖、立體與全螢幕在地圖右下。手機請先按「視角」展開，按 Esc 即可收合。底圖可即時切換 OpenFreeMap「簡潔／詳圖」與國土測繪中心「臺灣地圖」。地圖也提供 3D 立體地標視角、Photon 地名搜尋、日出日落漸變時間軸及車站出口沿革圖釘。
 
 | 快捷鍵 | 動作 |
 | --- | --- |
@@ -42,15 +44,19 @@
 | `Space`、`←` / `→` | 單日時間軸播放／暫停、逐小時切換（焦點不在表單或地圖畫布時） |
 | `Esc` | 關閉浮層或退出「只看地圖」 |
 
-### 畫面預覽
+### 從選站到查看人流
+
+在首頁輸入「西門」或「BL11」，選站後就能查看各時段人流。想比較全線各站，直接選「哪一站進站人次最多？」。手機切換到分析頁，再回到地圖，會保留剛才的視角。
+
+[手機首頁](docs/evidence/m3-expressive/guided-dark-402-home.png) · [直向地圖](docs/evidence/m3-expressive/guided-camera-390-100.png) · [橫向地圖](docs/evidence/m3-expressive/guided-camera-844-100.png) · [桌機全線排行](docs/evidence/m3-expressive/guided-map-1440.png)
 
 | 單站往來與站區開放資料 | 全線各站進站規模 |
 | --- | --- |
-| ![單站往來：南港站往來排行、6 公里生活圈人口與周邊設施](docs/images/live-station-16x9.png) | ![全線人次：119 站進站規模圓面積與排行](docs/images/live-network-16x9.png) |
+| ![單站往來：台北車站往來排行，地圖標出前 10 名往來站與人次](docs/images/live-station-16x9.png) | ![全線人次：119 站進站規模圓面積與排行](docs/images/live-network-16x9.png) |
 
-| 深色 3D 立體模式 | 手機：站對清單與詳情 |
+| 深色 3D 立體模式 | 手機站對詳情 |
 | --- | --- |
-| ![深色 3D 立體模式：臺北盆地夜色底圖與立體弧線](docs/images/live-3d-dark-16x9.png) | ![手機深色：站對詳情與歷年走勢](docs/images/mobile-detail-dark.png) |
+| ![深色 3D 立體模式：臺北盆地夜色底圖與立體弧線](docs/images/live-3d-dark-16x9.png) | ![手機深色：南港到南港展覽館的兩站明細，兩個月份的出發占比](docs/images/mobile-detail-dark.png) |
 
 ## 快速開始
 
@@ -97,7 +103,19 @@ npm --prefix apps/web run build        # 正式建置
 npm --prefix apps/web run test:e2e     # Playwright 瀏覽器煙霧測試（零 Console 錯誤）
 ```
 
-完整瀏覽器驗收預設連到 `http://127.0.0.1:4200`，請先啟動 Angular 開發伺服器與 API。可用 `EXITPULSE_BASE_URL` 切換網址。只驗正式頁面的「關於」時，設定 `EXITPULSE_ABOUT_ONLY=1`。
+先啟動 Angular 開發伺服器與 API，並讓 Node 能從本機套件或 `NODE_PATH` 載入 Playwright。瀏覽器測試預設連到 `http://127.0.0.1:4200`，可用 `EXITPULSE_BASE_URL` 切換網址，或用 `PLAYWRIGHT_CHROME_EXE` 指定 Chrome。只驗正式建置的「關於」時，設定 `EXITPULSE_ABOUT_ONLY=1` 並取消設定 `EXITPULSE_BASE_URL`。
+
+`npm --prefix apps/web run test:e2e` 會執行 `ux-smoke.mjs`，其中已包含 `local-acceptance.mjs` 的查詢、分享、錯誤恢復與地圖驗收。其他檢查從專案根目錄執行，例如 `node apps/web/e2e/mobile-menus.mjs`。手機選單測試另需 Playwright 的 WebKit。
+
+| 驗收範圍 | `apps/web/e2e/` 下的測試 |
+| --- | --- |
+| 桌機、平板、手機橫放、明暗主題與鍵盤 | `layout-matrix.mjs`、`m3-acceptance.mjs` |
+| 放大文字、對齊、觸控範圍與字體 | `text-clipping.mjs`、`alignment.mjs`、`m3-tokens.mjs` |
+| 發布版本、逐時雙向人次、排行差距與展示截圖 | `release-check.mjs` |
+| 字標字重、繁中字型預載與字型下載失敗 | `fonts.mjs` |
+| 首頁選站、保留搜尋、查詢重試、返回排行與視角工具 | `guided-query.mjs` |
+| 手機選單、焦點與無障礙名稱 | `mobile-menus.mjs`、`menu-conflicts.mjs`、`mobile-a11y.mjs` |
+| 逐時播放與底圖斷線恢復 | `playback-mobile.mjs`、`basemap-recovery.mjs` |
 
 在全新的 Linux 主機部署正式環境（需 Docker 與 Compose）：
 
@@ -157,7 +175,7 @@ flowchart LR
 - **跨工作階段接力靠文件**：[docs/PROGRESS.md](docs/PROGRESS.md) 記已驗證改動，[docs/NEXT.md](docs/NEXT.md) 收待辦，[docs/DECISIONS.md](docs/DECISIONS.md) 留取捨理由。
 - **改動後跑測試**。後端用 `python -m unittest discover -s tests`，前端用 `npm --prefix apps/web test` 與 `test:e2e` 做 smoke test。一次未連資料庫的後端紀錄為 106 項通過、31 項略過。改用 FastAPI 時，也以舊 API 的 27 組回應逐位元比對。
 - **不信任 AI 的自我報告**：資安審查以 gitleaks、trivy、hadolint、bandit、semgrep、pip-audit 與本機 OWASP ZAP 實際掃描，每一筆告警皆回到程式碼逐條判讀真問題與誤報。
-- **沒驗證的就如實標示**：尚未做過真人使用者測試（`exitpulse_api` 唯讀資料庫角色與寫入拒絕已於正式環境實際驗證）。
+- **驗收範圍**：這是單人專案，暫不執行實機、螢幕閱讀器與真人使用性測試。正式環境已驗證 `exitpulse_api` 唯讀角色及寫入拒絕。
 
 ## 資安現況
 

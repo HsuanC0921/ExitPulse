@@ -1,12 +1,28 @@
 :root {
+  /* 清單名次欄寬度：表頭與每一列共用，文字放大時跟著變寬 */
+  --rank-col: max(24px, 1.5rem);
+  /* M3 互動目標：滑鼠為主 40px，觸控 48px */
+  --target: 40px;
+  --target-touch: 48px;
   --ui-font-system: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --ui-font: 'Noto Sans TC Variable', var(--ui-font-system);
+  /* M3 字體角色。品牌字型與一般字型都用 Noto Sans TC，不用 serif；Barlow 只用於字標。
+     字重：Regular 400（baseline 內文）、Medium 500（baseline 標籤與標題、大字的強調）、Bold 700（標籤與小標題的強調）。 */
   --weight-body: 400;
-  --weight-action: 700;
-  --weight-emphasis: 800;
-  --r-s: 4px;
-  --r-m: 8px;
-  --r-l: 12px;
+  --weight-action: 500;
+  --weight-emphasis: 700;
+  --weight-emphasis-large: 500;
+  /* 行高：介面文字取 M3 角色行高（11/12px→16、14→20、16→24、22→28、24→32、32→40），由字級算出；
+     內文依繁中閱讀改為 1.6（M3 允許調整行高、不改字級）；display-small 為 44px。 */
+  --lh-ui: round(up, 1.2em + 1px, 4px);
+  --lh-body: 1.6;
+  --lh-display: 44px;
+  /* 字距：中文維持 0；路線代碼等拉丁小標籤取 M3 label-medium 的 0.5px */
+  --track-label: .5px;
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 16px;
+  --r-xl: 28px;
   --r-pill: 999px;
   --sp-tight: 2px;
   --sp-1: 4px;
@@ -24,24 +40,36 @@
   --type-ui: var(--fs-s);
   --type-label: var(--fs-xs);
   --type-display: 2rem;
+  /* M3 Expressive shape roles: actions rest at corner-full and morph to corner-medium when selected. */
+  --shape-action: var(--r-pill);
+  --shape-action-selected: var(--r-m);
+  --state-hover: 8%;
+  --state-press: 10%;
+  /* M3 Expressive icon roles: inline icons follow the text size; 20px for buttons and toolbars (dense desktop); 24px for navigation and marks.
+     One regular stroke; selected controls take a heavier stroke, like the positive grade of Material Symbols. */
+  --icon-inline: 1.25em;
+  --icon-m: 20px;
+  --icon-l: 24px;
+  --icon-stroke: 1.75;
+  --icon-stroke-selected: 2.25;
 }
 :root[data-ui-font='system'] { --ui-font: var(--ui-font-system); }
+@media (pointer: coarse) { :root { --target: var(--target-touch); } }
+/* 按鈕內的文字依自己的字級重算行高，不繼承父層算好的像素值 */
+:where(button, summary, a) :where(span, strong, small, b, em) { line-height: var(--lh-ui); }
 
 html,
 body {
   margin: 0;
   height: 100%;
-  background: #f2f4f3;
-  background-image: linear-gradient(#2a2b2c, #2a2b2c);
-  background-size: 100% env(safe-area-inset-top, 0px);
-  background-repeat: no-repeat;
-  color: #1d2125;
+  background: transparent;
+  color: inherit;
   font-family: var(--ui-font);
   -webkit-font-smoothing: antialiased;
 }
 
-* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink, #1d2125) 22%, transparent) transparent; box-sizing: border-box; }
-body { caret-color: var(--ink, #1d2125); accent-color: var(--ink, #1d2125); }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent; box-sizing: border-box; }
+body { caret-color: var(--ink); accent-color: var(--ink); }
 button, select, input { font: inherit; color: inherit; }
 select { -webkit-appearance: none !important; -moz-appearance: none !important; appearance: none !important; background-image: none !important; }
 select::picker-icon { display: none; }
@@ -49,22 +77,22 @@ select::-ms-expand { display: none; }
 details:not([open]) > :not(summary) { display: none !important; }
 .sr-only, .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; text-overflow: ellipsis; }
 
-.maplibregl-ctrl-group { border: 1px solid var(--hairline, transparent) !important; border-radius: var(--r-m) !important; box-shadow: var(--shadow, 0 1px 2px rgb(29 33 37 / .08), 0 12px 32px -10px rgb(29 33 37 / .28)) !important; overflow: hidden; }
-app-root[data-theme='dark'] .maplibregl-ctrl-group { background: var(--panel, #1e2327); }
-app-root[data-theme='dark'] .maplibregl-ctrl-group button + button { border-top-color: var(--rule, #343c42); }
+.maplibregl-ctrl-group { border: 1px solid var(--hairline) !important; border-radius: var(--r-m) !important; box-shadow: var(--shadow) !important; overflow: hidden; }
+app-root[data-theme='dark'] .maplibregl-ctrl-group { background: var(--panel); }
+app-root[data-theme='dark'] .maplibregl-ctrl-group button + button { border-top-color: var(--rule); }
 app-root[data-theme='dark'] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) brightness(1.1); }
-app-root[data-theme='dark'] .maplibregl-ctrl-group button:hover { background: var(--panel-2, #272d32); }
-.maplibregl-ctrl-scale { border: 2px solid var(--ink, #1d2125) !important; border-top: 0 !important; border-radius: 0 0 var(--r-s) var(--r-s); background: color-mix(in srgb, var(--panel, #fff) 92%, transparent) !important; color: var(--ink, #1d2125) !important; font-size: var(--type-label) !important; font-weight: var(--weight-action); line-height: 1.3; padding: 2px 8px !important; box-shadow: 0 2px 8px rgb(0 0 0 / .16); }
-app-root[data-theme='dark'] .maplibregl-ctrl-scale { border-color: #ededeb !important; background: rgb(26 30 34 / .92) !important; color: #ededeb !important; }
+app-root[data-theme='dark'] .maplibregl-ctrl-group button:hover { background: var(--panel-2); }
+.maplibregl-ctrl-scale { border: 2px solid var(--ink) !important; border-top: 0 !important; border-radius: 0 0 var(--r-s) var(--r-s); background: color-mix(in srgb, var(--panel) 92%, transparent) !important; color: var(--ink) !important; font-size: var(--type-label) !important; font-weight: var(--weight-action); line-height: var(--lh-ui); padding: 2px 8px !important; box-shadow: var(--shadow); }
+app-root[data-theme='dark'] .maplibregl-ctrl-scale { border-color: var(--ink) !important; background: color-mix(in srgb, var(--panel) 92%, transparent) !important; color: var(--ink) !important; }
 
-/* Lucide 圖示：線寬以螢幕像素計，14–22px 的圖示看起來一樣粗 */
-svg[viewBox="0 0 24 24"] { stroke-linecap: round; stroke-linejoin: round; }
+/* 圖示依 M3 Expressive：線寬以螢幕像素計，各尺寸看起來一樣粗；方形端點、銳角接合（太尖的角改斜切，避免超出圖框） */
+svg[viewBox="0 0 24 24"] { stroke-linecap: square; stroke-linejoin: miter; stroke-miterlimit: 2; }
 svg[viewBox="0 0 24 24"] :is(path, circle, rect, line) { vector-effect: non-scaling-stroke; }
 
 /* 雷達與探索共用的排行工具列：搜尋、排序、路線篩選、匯出 */
 .select { position: relative; display: block; }
-.select select { width: 100%; height: 36px; -webkit-appearance: none !important; appearance: none !important; background-image: none !important; padding: 0 28px 0 10px; border: 1px solid var(--rule); border-radius: var(--r-m); background-color: var(--panel-2); color: var(--ink); font-size: var(--fs-s); font-weight: var(--weight-action); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.select input { width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--panel); color: var(--ink); font-size: var(--fs-s); font-weight: var(--weight-action); }
+.select select { width: 100%; height: var(--target); -webkit-appearance: none !important; appearance: none !important; background-image: none !important; padding: 0 28px 0 10px; border: 1px solid var(--outline); border-radius: var(--r-m); background-color: var(--panel-2); color: var(--ink); font-size: var(--fs-s); font-weight: var(--weight-action); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.select input { width: 100%; height: var(--target); box-sizing: border-box; padding: 0 10px; border: 1px solid var(--outline); border-radius: var(--r-m); background: var(--panel); color: var(--ink); font-size: var(--fs-s); font-weight: var(--weight-action); }
 .select input::placeholder { color: var(--ink-2); font-weight: var(--weight-body); }
 .select select:hover, .select input:hover { border-color: var(--ink-2); }
 .select select:disabled { opacity: .6; cursor: default; }
@@ -73,61 +101,61 @@ svg[viewBox="0 0 24 24"] :is(path, circle, rect, line) { vector-effect: non-scal
 .tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); margin-top: 12px; align-items: center; }
 .search { position: relative; display: block; min-width: 0; }
 .search svg { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--ink-2); pointer-events: none; }
-.search input { width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px 0 32px; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--panel-2); color: var(--ink); font-size: var(--fs-s); }
+.search input { width: 100%; height: var(--target); box-sizing: border-box; padding: 0 10px 0 32px; border: 1px solid var(--outline); border-radius: var(--shape-action); background: var(--panel-2); color: var(--ink); font-size: var(--fs-s); }
 .search input::placeholder { color: var(--ink-2); }
 .search input:hover { border-color: var(--ink-2); }
 .sort .select select { width: auto; font-weight: var(--weight-body); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 2px; }
-.chips button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-width: 40px; min-height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); letter-spacing: .02em; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, transform .12s; }
-.chips button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--line); }
-.chips button:hover:not([aria-pressed='true']) { border-color: var(--ink-2); background: var(--panel-2); }
+.chips button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-width: var(--target); min-height: var(--target); padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--shape-action); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); letter-spacing: var(--track-label); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-effects), border-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast), border-radius var(--dur-spatial-fast) var(--ease-spatial-fast); }
+.chips button::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-pill); flex: none; background: var(--line); }
 .chips button:active { transform: scale(.96); }
-.chips button[aria-pressed='true'] { border-color: var(--line); background: var(--line); color: #fff; font-weight: var(--weight-emphasis); }
+.chips button[aria-pressed='true'] { border-color: var(--line); background: var(--line); color: var(--on-line); font-weight: var(--weight-emphasis); }
 .chips button[aria-pressed='true']::before { display: none; }
-.chips button[aria-pressed='true']:is([data-code='BR'], [data-code='O'], [data-code='Y']) { color: #1d2125; }
+.chips button[aria-pressed='true']:is([data-code='BR'], [data-code='O'], [data-code='Y']) { color: var(--on-line-bright); }
 .list-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--sp-1); margin-top: 10px; }
 .list-actions .notice { grid-column: 1 / -1; }
-.list-actions button, .pair-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); min-width: 0; min-height: 36px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); white-space: nowrap; transition: background-color .15s, border-color .15s, transform .12s; }
-.pair-actions button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pair-actions button svg, .list-actions button svg { flex: none; width: 14px; height: 14px; }
-.list-actions button:hover:not(:disabled), .pair-actions button:hover { border-color: var(--ink-2); background: var(--panel-2); }
+.list-actions button, .pair-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); min-width: 0; min-height: var(--target); padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--shape-action); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-effects), border-color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast); }
+.pair-actions button span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.pair-actions button svg, .list-actions button svg { flex: none; width: var(--icon-inline); height: var(--icon-inline); }
 .list-actions button:disabled { opacity: .5; cursor: default; }
 .result-quick-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); margin-top: 8px; }
-.result-quick-bar .result-tools-toggle { justify-self: start; justify-content: flex-start; width: auto; min-height: 36px; margin: 0; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); cursor: pointer; transition: background-color .15s, border-color .15s; }
-.result-quick-bar .result-tools-toggle:hover { border-color: var(--ink-2); background: var(--panel-2); }
+.result-quick-bar .result-tools-toggle { justify-self: start; justify-content: flex-start; width: auto; min-height: var(--target); margin: 0; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--shape-action); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-effects), border-color var(--dur-fast) var(--ease-effects); }
 .result-quick-bar .result-tools-toggle[aria-expanded='true'] { border-color: var(--ink); background: var(--panel-2); }
-.result-quick-bar .select select { height: 36px; border: 1px solid var(--rule); border-radius: var(--r-m); background-color: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); }
-.result-quick-bar .select select:hover { border-color: var(--ink-2); background-color: var(--panel-2); }
+.result-quick-bar .select select { height: var(--target); border: 1px solid var(--rule); border-radius: var(--shape-action); background-color: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); }
 .chips.line-filter { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-1); }
-.chips.line-filter button { min-width: 0; min-height: 36px; padding: 4px 0; gap: var(--sp-1); text-align: center; font-weight: var(--weight-emphasis); }
+.chips.line-filter button { min-width: 0; min-height: var(--target); padding: 4px 0; gap: var(--sp-1); text-align: center; font-weight: var(--weight-emphasis); }
 .chips.line-filter button::before { width: 6px; height: 6px; }
-@media (pointer: coarse), (max-width: 1100px) { .chips button { min-height: 44px; } }
-.result-tools-toggle { display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: var(--type-label); text-align: left; }
+@media (pointer: coarse), (max-width: 1100px) { .chips button { min-height: var(--target-touch); } }
+.result-tools-toggle { display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-height: var(--target); padding: 0; border: 0; background: none; color: var(--ink-2); font-size: var(--type-label); text-align: left; }
 .result-tools-toggle:hover { color: var(--ink); }
 .result-tools-body .tools { margin-top: 0; }
 .result-tools-body + .list-head, .result-tools-toggle + .list-head { margin-top: 4px; }
 .sort-group{display:inline-flex;align-items:center;gap:var(--sp-1)}
-.list-chip{min-height:32px;padding:0 8px;border:1px solid var(--rule);border-radius:var(--r-m);background:var(--panel-2);color:var(--ink-2);font-size:var(--fs-xs);font-weight:var(--weight-action);cursor:pointer}
+.list-chip{min-height: var(--target);padding:0 8px;border:1px solid var(--rule);border-radius:var(--shape-action);background:var(--panel-2);color:var(--ink-2);font-size:var(--fs-xs);font-weight:var(--weight-action);cursor:pointer;transition: border-radius var(--dur-spatial-fast) var(--ease-spatial-fast)}
+.list-chip[aria-pressed='true']{border-color:transparent;background:var(--secondary-container);color:var(--on-secondary-container)}
 
 /* 篩選開關是內容寬度的展開鈕，不像輸入框；欄位標題可點來反轉排序 */
-.result-tools-toggle .chev { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+.result-tools-toggle .chev { width: var(--icon-inline); height: var(--icon-inline); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); transition: transform var(--dur-spatial-fast) var(--ease-spatial-fast); }
 .result-tools-toggle[aria-expanded='true'] .chev { transform: rotate(180deg); }
-.list-sort-head { display: inline-flex; align-items: center; gap: var(--sp-tight); min-height: 32px; margin: -4px 0; padding: 4px 6px; border: 0; border-radius: var(--r-s); background: none; color: inherit; font: inherit; font-weight: var(--weight-action); cursor: pointer; transition: background-color .14s, color .14s; }
+.list-sort-head { display: inline-flex; align-items: center; gap: var(--sp-tight); min-height: var(--target); margin: -4px 0; padding: 4px 6px; border: 0; border-radius: var(--r-s); background: none; color: inherit; font: inherit; font-weight: var(--weight-action); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects); }
 .list-sort-head:hover { background: var(--panel-2); color: var(--ink); }
-.list-sort-head svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+.list-sort-head svg { width: var(--icon-inline); height: var(--icon-inline); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); transition: transform var(--dur-spatial-fast) var(--ease-spatial-fast); }
 .list-sort-head.asc svg { transform: rotate(180deg); }
+.maplibregl-ctrl-group button { width: var(--target); height: var(--target); }
+/* MapLibre 內建焦點光暈會被群組的 overflow 裁掉，改用向內的 M3 焦點環 */
+.maplibregl-ctrl button:focus-visible { outline: 3px solid var(--focus) !important; outline-offset: -3px; box-shadow: none !important; }
 @media (pointer: coarse) {
-  .maplibregl-ctrl-group button { width: 38px; height: 38px; }
+  .maplibregl-ctrl-group button { width: var(--target-touch); height: var(--target-touch); }
 }
 @media (pointer: coarse), (max-width: 1100px) {
-  .result-quick-bar :is(.result-tools-toggle, .select select) { min-height: 44px; }
-  .result-quick-bar .select select { height: 44px; }
-  .list-sort-head { min-height: 44px; margin: -12px 0; }
+  .result-quick-bar :is(.result-tools-toggle, .select select) { min-height: var(--target-touch); }
+  .result-quick-bar .select select { height: var(--target-touch); }
+  .list-sort-head { min-height: var(--target-touch); margin: -12px 0; }
 }
 
 /* 資料表：窄面板內不出現橫向捲動，站碼疊在站名上方；表頭沿用清單標題的墨色粗線 */
 app-explore .table-wrap { max-height: none; overflow: visible; margin-top: 4px; border: 0; border-radius: 0; background: none; }
-.data-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); line-height: 1.5; }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); line-height: var(--lh-body); }
 .data-table th, .data-table td { padding: 8px 4px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
 .data-table th:first-child, .data-table td:first-child { width: 2.2em; padding-left: 0; color: var(--ink-2); font-weight: var(--weight-action); text-align: center; overflow-wrap: normal; }
 .data-table th:last-child, .data-table td:last-child { padding-right: 0; }
@@ -139,7 +167,7 @@ app-explore .table-wrap { max-height: none; overflow: visible; margin-top: 4px; 
 .data-table .station { display: grid; justify-items: start; gap: var(--sp-tight); }
 .data-table .station .nm { font-size: var(--fs-s); font-weight: var(--weight-action); color: var(--ink); }
 .data-table td.down { font-weight: var(--weight-action); }
-.data-table tbody tr { cursor: pointer; transition: background-color .14s; }
+.data-table tbody tr { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-effects); }
 .data-table tbody tr:hover { background: var(--panel-2); }
 .data-table tbody tr.selected { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 
@@ -165,9 +193,8 @@ button, summary, [role='button'], label:has(input[type='checkbox']), select {
 
 /* Keep MapLibre controls clear of mobile overlays and safe areas. */
 :where(app-root[data-layout='compact']) {
-  .workspace .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 12px); }
   .workspace .maplibregl-ctrl-group { background: var(--panel); }
-  .workspace .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .workspace .maplibregl-ctrl-group button { width: var(--target-touch); height: var(--target-touch); }
   .workspace .maplibregl-ctrl-compass .maplibregl-ctrl-icon { opacity: 1; }
   .workspace:has(.map-tools > details[open], .mobile-view-menu) .maplibregl-ctrl-group { visibility: hidden; }
 }
@@ -215,7 +242,7 @@ button, summary, [role='button'], label:has(input[type='checkbox']), select {
     --nav-offset: clamp(var(--nav-base), var(--nav-dock, var(--nav-dock-fallback, 0px)), max(28dvh, calc(100dvh - var(--tools-end) - var(--nav-stack, 144px))));
     bottom: var(--nav-base);
     translate: 0 calc(var(--nav-base) - var(--nav-offset));
-    transition: translate .16s cubic-bezier(.22, 1, .36, 1);
+    transition: translate var(--dur-spatial-fast) var(--ease-spatial-fast);
   }
   .workspace[data-mobile-page='map']:has(app-time-player):not(:has(.station-preview)) { --nav-dock-fallback: 192px; }
   .workspace.map-fullscreen .maplibregl-ctrl-bottom-right { translate: none; }
@@ -238,6 +265,20 @@ button, summary, [role='button'], label:has(input[type='checkbox']), select {
   .workspace .maplibregl-ctrl-group button + button { border-top: 0; border-inline-start: 1px solid var(--rule); }
 }
 
+/* 矮的手機（例如 Safari 可視區 402×714）展開時間軸後，右下兩組地圖控制直立疊放會超出地圖上緣；改成橫排 */
+@media (max-width: 720px) and (max-height: 800px) {
+  .workspace[data-mobile-page='map']:has(app-time-player .time-player:not(.compact)) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: flex; }
+  .workspace[data-mobile-page='map']:has(app-time-player .time-player:not(.compact)) .maplibregl-ctrl-group button + button { border-top: 0; border-inline-start: 1px solid var(--rule); }
+}
+@media (max-width: 720px) {
+  /* 跟著時間軸同步移動，避免控制在過場中穿過按鈕。 */
+  .workspace[data-mobile-page='map']:has(app-time-player) .maplibregl-ctrl-bottom-right {
+    transition: none;
+    --nav-offset: max(var(--nav-base), var(--nav-dock, 0px));
+  }
+  .workspace.timeline-crowded[data-mobile-page='map']:has(.time-player:not(.compact)) .maplibregl-ctrl-bottom-right { visibility: hidden; }
+}
+
 @media (pointer: coarse) and (orientation: landscape) and (min-width: 721px) and (max-height: 500px) {
   .workspace .maplibregl-ctrl-bottom-right { --nav-offset: max(var(--nav-base), var(--nav-dock, 0px)); }
   .workspace { --map-edge: calc(var(--safe-right) + 12px); }
@@ -245,7 +286,7 @@ button, summary, [role='button'], label:has(input[type='checkbox']), select {
     position: fixed;
     inset: calc(var(--tools-end) + 6px) calc(var(--safe-right) + 12px) auto auto;
     max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px);
-    max-height: calc(100dvh - var(--tools-end) - var(--safe-bottom) - 14px);
+    max-height: calc(100dvh - var(--tools-end) - var(--tabbar) - 14px);
     overflow-y: auto;
   }
   .workspace .flow-preview {
@@ -263,3 +304,33 @@ button, summary, [role='button'], label:has(input[type='checkbox']), select {
     max-height: calc(100% - 32px - var(--safe-top));
   }
 }
+
+/* M3 Expressive action states.
+   Selected toggles morph from corner-full to corner-medium; each rule above reads --shape-action,
+   so setting it on the element works regardless of which component stylesheet declares the shape. */
+:is(button, [role='button'], summary)[aria-pressed='true'],
+:is(button, [role='button'])[aria-current='true'] { --shape-action: var(--shape-action-selected); font-weight: var(--weight-emphasis); }
+:is(button, [role='button'], summary)[aria-pressed='true'], :is(button, [role='button'])[aria-current], details[open] > summary { --icon-stroke: var(--icon-stroke-selected); }
+
+/* State layer: the on-color of the control tinted over its container (hover 8%, focus and pressed 10%).
+   background-image layers on top of each component's own container color, so it needs !important
+   only to win over `background` shorthands in component hover rules. */
+:is(
+  .chips button, .list-actions button, .pair-actions button, .result-tools-toggle, .list-chip,
+  .segmented button, .icon-button, .map-veil button, .flow-preview-actions button, .map-rank-focus button,
+  .place-options form button, .nearest-actions button, .view-station, .map-view-controls button, .map-about-action,
+  .install-banner button, .mobile-view-btn, .first-query-toggle, .export, .retry, .stepper button,
+  .availability-banner button, .explore-cond-toggle, .pill, .wide-toggle, .scopes button, .quick-hours button,
+  .entrance-period button, .nearby-tabs button, .map-tools summary, .map-reset, .map-only-toggle,
+  .primary, .pwa-install-btn, .place-locate, .sheet-close, .map-angle, .overlay-fold, .pause, .mobile-back,
+  .mobile-map-link, .mobile-secondary, .peer-swap, .peer-map-btn, .pair-swap-btn, .direct-submit, .more, app-rank-chart button, app-time-player button, app-about .close, app-crowd .close, .preview-rank-link
+):not(:disabled) {
+  /* 手指點過不會留下 hover：只有能懸停的指標裝置才顯示 hover 狀態層 */
+  @media (hover: hover) { &:hover { background-image: linear-gradient(color-mix(in srgb, currentColor var(--state-hover), transparent) 0 0) !important; } }
+  &:focus-visible, &:active { background-image: linear-gradient(color-mix(in srgb, currentColor var(--state-press), transparent) 0 0) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, [role='button'], summary) { transition-property: background-color, color, border-color, opacity !important; }
+}
+
+/* Material 按鈕的標籤預設不換行；文字放大時「用地名或景點找附近車站」要能在按鈕內換行 */

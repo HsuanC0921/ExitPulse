@@ -64,6 +64,7 @@ async function verifyExploration(context, baseUrl) {
     assert.deepEqual((await dates.locator('td').allTextContents()).slice(1, 3), ['2020-01-31', '2020-01-19']);
     console.log('PASS 8: Network period, matrix coverage, trend and leaders');
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
     await page.close();
   }
 }
@@ -100,6 +101,7 @@ async function verifyFallbackAndRetry(context, baseUrl) {
         await route.fulfill({ response: await route.fetch() });
       }
     });
+    const months = responseFor(page, 'months');
     await page.goto(new URL(networkUrl, baseUrl).href);
     const retry = page.getByRole('button', { name: '重新查詢', exact: true });
     await retry.waitFor({ timeout: 12000 });
@@ -108,6 +110,13 @@ async function verifyFallbackAndRetry(context, baseUrl) {
     const failureHeight = (await status.boundingBox()).height;
     const controls = page.locator('app-explore .explore-result');
     await controls.waitFor();
+    // The page starts with the fallback months and reloads the same query when the full month list arrives.
+    // Switch the API back only after that reload has failed too, so the next network request is the manual retry.
+    const monthCount = (await (await months).json()).length;
+    await page.waitForFunction(count => {
+      const explore = window.ng?.getComponent(document.querySelector('app-explore'));
+      return explore?.months().length === count && !explore.loading() && explore.failure() !== '';
+    }, monthCount, { timeout: 12000 });
     offlineNetwork = false;
     await Promise.all([
       responseFor(page, 'network'),
@@ -127,6 +136,8 @@ async function verifyFallbackAndRetry(context, baseUrl) {
     console.log('PASS 9: Initial API outage fallback and network manual retry');
   } finally {
     releaseRetry();
+    // Let an in-flight retry finish its route.fetch before the page and its request context go away.
+    await page.unrouteAll({ behavior: 'wait' });
     await page.close();
   }
 }
@@ -169,7 +180,7 @@ async function verifyMapRecovery(context, baseUrl, query) {
     await recovered;
     await page.locator('main[data-basemap="ready"]').waitFor({ timeout: 22000 });
     await retry.waitFor({ state: 'hidden' });
-    await page.getByRole('button', { name: '切換深色或淺色模式' }).click();
+    await toggleDarkMode(page);
     assert.deepEqual(await plates.allTextContents(), names);
     assert.equal(new URL(page.url()).search, originalQuery);
     console.log('PASS 11: Basemap and theme preserve pair state; raster tile failure recovers');
@@ -207,7 +218,7 @@ async function verifyMovedCollection(browser, sender, baseUrl) {
     assert.deepEqual(await names.allTextContents(), selected);
     const restoredQuery = new URL(page.url()).searchParams;
     for (const key of ['b', 'c', 'h', 'w', 't', 'm', 's', 'p']) assert.equal(restoredQuery.get(key), expectedQuery.get(key), key);
-    await page.getByRole('button', { name: '切換深色或淺色模式' }).click();
+    await toggleDarkMode(page);
     const persisted = await page.evaluate(() => ({
       keys: Object.keys(localStorage),
       theme: localStorage.getItem('exitpulse.theme'),
@@ -350,13 +361,23 @@ async function verifyRankingMapFilters(context, baseUrl) {
     if (!(await page.locator('.panel .fields label.field select').first().isVisible())) await conditions.click();
 
     const verify = async (label, expected = {}) => {
-      await page.waitForFunction(() => {
+      await page.waitForFunction(selected => {
         const app = window.ng?.getComponent(document.querySelector('app-root'));
         if (!app?.map?.getSource('od-streams')) return false;
+        // A server filter schedules a debounced query, and a query started while another is loading runs again
+        // afterwards. Wait until none is pending so the ranking cannot be replaced after this check.
+        if (app.loading() || app.autoFindTimer !== undefined || app.pendingAutoFind) return false;
+        // Compare only after the new condition is applied, not against the previous ranking.
+        const read = { sort: app.sortKey(), query: app.query(), line: app.lineFilter(), baseline: app.baseline(), current: app.current(),
+          dayType: app.dayType(), hours: app.hours(), changeType: app.changeType(), minimum: app.minimum() };
+        if (Object.entries(selected).some(([key, value]) => read[key] !== value)) return false;
         const mapKeys = [...new Set(app.map.querySourceFeatures('od-streams').map(feature => feature.properties.key).filter(Boolean))].sort();
         const expected = [...new Set(app.displayedStreams.map(stream => stream.key))].sort();
-        return expected.length > 0 && JSON.stringify(mapKeys) === JSON.stringify(expected);
-      }, null, { timeout: 10000 });
+        const first = app.results()[0];
+        const rankText = document.querySelector('.ranking ol li button')?.innerText ?? '';
+        return expected.length > 0 && JSON.stringify(mapKeys) === JSON.stringify(expected)
+          && first && rankText.includes(first.origin) && rankText.includes(first.destination);
+      }, expected, { timeout: 10000 });
       const state = await page.evaluate(() => {
         const app = window.ng.getComponent(document.querySelector('app-root'));
         const result = app.results()[0];
@@ -373,7 +394,7 @@ async function verifyRankingMapFilters(context, baseUrl) {
         };
       });
       for (const [key, value] of Object.entries(expected)) assert.equal(state.filters[key], value, `${label}: selected ${key}`);
-      assert(state.first && state.rankText.includes(state.first.split('>')[0]) && state.rankText.includes(state.first.split('>')[1]), `${label}: rank list matches the first computed result`);
+      assert(state.first && state.rankText.includes(state.first.split('>')[0]) && state.rankText.includes(state.first.split('>')[1]), `${label}: rank list matches the first computed result (${state.first} vs ${JSON.stringify(state.rankText)})`);
       assert.deepEqual(state.mapKeys, [...new Set(state.streams)].sort(), `${label}: map source matches filtered ranking streams`);
     };
 
@@ -412,4 +433,12 @@ export async function verifyLocalAcceptance(browser, context, page, baseUrl) {
   await verifyRankingFiltersAndShareState(context, baseUrl);
   await verifyRankingMapFilters(context, baseUrl);
   await verifyHistoricalEntrances(context, baseUrl);
+}
+
+// 深色模式在工具列的「更多」選單裡：打開、切換、再關上
+async function toggleDarkMode(page) {
+  await page.locator('.more-menu > summary').click();
+  await page.getByRole('switch', { name: '深色模式' }).click();
+  await page.locator('.more-menu > summary').click();
+  await page.locator('.more-menu[open]').waitFor({ state: 'detached' });
 }
