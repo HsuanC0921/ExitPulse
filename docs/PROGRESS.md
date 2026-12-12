@@ -1,6 +1,16 @@
 # 進度
 
+## 2026-12-12 2.0.1 重新發布
+
+- [CI](https://github.com/HsuanC0921/ExitPulse/actions/runs/48981598098) 和 [Release 與 VPS 部署](https://github.com/HsuanC0921/ExitPulse/actions/runs/48981721753)通過。[v2.0.1](https://github.com/HsuanC0921/ExitPulse/releases/tag/v2.0.1) 和 VPS 都指向 `117becb`，取代初版 `758dc4c`。先前下載的同版號檔案請重新下載。
+- GitHub 壓縮檔 SHA-256 為 `a429f8f9071d702229bc6ca6b070257cb89f196882f970c7efe5c03f7ae7399e`。正式站的 `main-PAQE6UXT.js`、Barlow 500 和 700 字型及 `about.json` 與壓縮檔逐位元相符。前一版 `main-PKFBASQJ.js` 和 `od/default.json` 的 SHA-256 與切換前相同。
+- VPS 就緒檢查、兩個更新排程與正式站 15 項檢查通過。118 個月的資料涵蓋 2017-01 至 2026-10。2026 年 9 月 1 日台北車站往西門和反向，上午 7 時分別為 118、177 人次，8 時為 307、211 人次，畫面與 API 一致。
+- 後端與部署共 128 項。Windows 連接 PostgreSQL 通過 126 項。Linux 暫存專案另驗證同名標籤、錯誤提交與舊資源保留。隔離的 PostgreSQL 17 使用合成 CSV 和實際 `pg_dump`，以第二條連線核對發布前資料，模擬驗收失敗、撤回目錄和車站月份後重試成功。未寫入正式資料庫。
+- 前端 69 項測試、正式建置與 Chrome 17 組操作通過。切換車站時，角色說明改為按順序更新文字。重複切換 BL18、R10、BL11 未再出現 `NG0956`，瀏覽器測試已加入警告檢查。正式站重拍 10 張截圖，手機以站名及排行核對畫面，3D 全景顯示旅次弧線。單人維護期間暫不安排實機、螢幕閱讀器及真人使用性測試。
+
 ## 2026-12-12 2.0.1 發布驗收
+
+以下為初版驗收紀錄，現行下載檔與部署版本見上方重新發布紀錄。
 
 - [發布與部署](https://github.com/HsuanC0921/ExitPulse/actions/runs/48970488012)通過。VPS 與 [v2.0.1](https://github.com/HsuanC0921/ExitPulse/releases/tag/v2.0.1) 同為 `758dc4c`，Release 壓縮檔的 SHA-256 相符。正式站與壓縮檔都使用 `main-PKFBASQJ.js`。上一版 `main-3XJPPQDE.js` 仍回 200，`od/default.json` 切版前後 SHA-256 一致。
 - VPS 的 `pg_dump` 和資料庫均為 18.7。以正式 API 容器唯讀匯出 `exitpulse_catalog` 和 `exitpulse_ref` 到 `/dev/null` 成功，沒有寫入正式資料庫。兩個更新排程均啟用。在 VPS 暫存目錄執行升級腳本副本，模擬錯誤的發布參數，確認標準錯誤和 `data/alerts.log` 都留下時間、任務及錯誤碼。正式排程的標準錯誤由 systemd journal 收錄。

@@ -19,7 +19,16 @@ async function open(query, width = 1440, height = 900, dark = false) {
   page.on('pageerror', error => errors.push(error.message));
   if (dark) await page.addInitScript(() => localStorage.setItem('exitpulse.theme', 'dark'));
   await page.goto(base + '/?' + query);
-  await page.locator('.maplibregl-canvas').waitFor();
+  const pair = new URLSearchParams(query).get('p');
+  if (width < 600 && pair) {
+    const names = page.locator('main[data-mobile-page="detail"] app-pair-detail .plate span');
+    await names.nth(1).waitFor();
+    assert.equal((await names.allTextContents()).map(name => name.trim()).join('>'), pair);
+  } else if (width < 600) {
+    await page.locator('.mobile-nav').waitFor();
+  } else {
+    await page.locator('.maplibregl-canvas').waitFor();
+  }
   return page;
 }
 
@@ -69,13 +78,16 @@ try {
     ]) {
       const mobile = name.startsWith('mobile');
       const p = await open(query, mobile ? 402 : 1600, mobile ? 874 : 900, name.includes('dark'));
-      if (name === 'mobile-list-dark') await p.locator('.mobile-nav button').nth(1).click();
+      if (name === 'mobile-list-dark') {
+        await p.locator('.mobile-nav button').nth(1).click();
+        await p.locator('main[data-mobile-page="list"] .ranking li button').first().waitFor();
+      }
       await p.locator(name.includes('detail') ? '.mobile-map-link' :
         query === pairs ? '.ranking li button' : 'app-rank-chart').first().waitFor();
       if (name.includes('3d')) {
         await p.locator('.tower-switch').click();
-        await p.locator('.map-angle').click();
-        await p.locator('.map-angle[aria-pressed="true"]').waitFor();
+        await p.locator('.tower-switch[aria-pressed="true"]').waitFor();
+        await p.locator('.map-angle[aria-pressed="false"]').waitFor();
       }
       await capture(p, name);
       console.log('PASS', name);
