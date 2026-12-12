@@ -17,7 +17,7 @@
   .place-options { width: auto; max-height: calc(100dvh - var(--tools-end) - var(--tabbar) - 14px); }
   /* 圖層、更多：沒有輸入欄，改成貼在底部導覽上方的底部面板，拇指搆得到；找地點與收藏有輸入欄，留在上方避開鍵盤 */
   .map-tools > :is(.layer-menu, .more-menu) > .layer-options { top: auto; bottom: calc(var(--tabbar) + 8px); border-radius: var(--r-xl); }
-  .map-tools > :is(.layer-menu, .more-menu)[open] > .layer-options { animation: sheet-rise var(--dur-spatial-fast) var(--ease-spatial), surface-fade var(--dur-fast) var(--ease-effects); }
+  .map-tools > :is(.layer-menu, .more-menu)[open] > .layer-options { animation: sheet-rise var(--motion-panel), surface-fade var(--motion-fade); }
   .more-menu .layer-options { width: auto; }
   .map-tools > details[open] > summary { background: var(--secondary-container); color: var(--on-secondary-container); }
 

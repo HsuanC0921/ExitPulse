@@ -108,7 +108,6 @@ svg[viewBox="0 0 24 24"] :is(path, circle, rect, line) { vector-effect: non-scal
 .chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 2px; }
 .chips button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-width: var(--target); min-height: var(--target); padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--shape-action); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); letter-spacing: var(--track-label); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-effects), border-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast), border-radius var(--dur-spatial-fast) var(--ease-spatial-fast); }
 .chips button::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-pill); flex: none; background: var(--line); }
-.chips button:active { transform: scale(.96); }
 .chips button[aria-pressed='true'] { border-color: var(--line); background: var(--line); color: var(--on-line); font-weight: var(--weight-emphasis); }
 .chips button[aria-pressed='true']::before { display: none; }
 .chips button[aria-pressed='true']:is([data-code='BR'], [data-code='O'], [data-code='Y']) { color: var(--on-line-bright); }
@@ -311,26 +310,5 @@ button, summary, [role='button'], label:has(input[type='checkbox']), select {
 :is(button, [role='button'], summary)[aria-pressed='true'],
 :is(button, [role='button'])[aria-current='true'] { --shape-action: var(--shape-action-selected); font-weight: var(--weight-emphasis); }
 :is(button, [role='button'], summary)[aria-pressed='true'], :is(button, [role='button'])[aria-current], details[open] > summary { --icon-stroke: var(--icon-stroke-selected); }
-
-/* State layer: the on-color of the control tinted over its container (hover 8%, focus and pressed 10%).
-   background-image layers on top of each component's own container color, so it needs !important
-   only to win over `background` shorthands in component hover rules. */
-:is(
-  .chips button, .list-actions button, .pair-actions button, .result-tools-toggle, .list-chip,
-  .segmented button, .icon-button, .map-veil button, .flow-preview-actions button, .map-rank-focus button,
-  .place-options form button, .nearest-actions button, .view-station, .map-view-controls button, .map-about-action,
-  .install-banner button, .mobile-view-btn, .first-query-toggle, .export, .retry, .stepper button,
-  .availability-banner button, .explore-cond-toggle, .pill, .wide-toggle, .scopes button, .quick-hours button,
-  .entrance-period button, .nearby-tabs button, .map-tools summary, .map-reset, .map-only-toggle,
-  .primary, .pwa-install-btn, .place-locate, .sheet-close, .map-angle, .overlay-fold, .pause, .mobile-back,
-  .mobile-map-link, .mobile-secondary, .peer-swap, .peer-map-btn, .pair-swap-btn, .direct-submit, .more, app-rank-chart button, app-time-player button, app-about .close, app-crowd .close, .preview-rank-link
-):not(:disabled) {
-  /* 手指點過不會留下 hover：只有能懸停的指標裝置才顯示 hover 狀態層 */
-  @media (hover: hover) { &:hover { background-image: linear-gradient(color-mix(in srgb, currentColor var(--state-hover), transparent) 0 0) !important; } }
-  &:focus-visible, &:active { background-image: linear-gradient(color-mix(in srgb, currentColor var(--state-press), transparent) 0 0) !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  :is(button, [role='button'], summary) { transition-property: background-color, color, border-color, opacity !important; }
-}
 
 /* Material 按鈕的標籤預設不換行；文字放大時「用地名或景點找附近車站」要能在按鈕內換行 */

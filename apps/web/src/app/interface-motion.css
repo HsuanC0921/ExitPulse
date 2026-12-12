@@ -9,6 +9,57 @@
   --dur-mid: 200ms;
   --dur-slow: 500ms;
   --dur-spatial-fast: 350ms;
+  --motion-control: var(--dur-spatial-fast) var(--ease-spatial-fast);
+  --motion-panel: var(--dur-slow) var(--ease-spatial);
+  --motion-state: var(--dur-fast) var(--ease-snappy);
+  --motion-fade: var(--dur-mid) var(--ease-effects);
+}
+
+/* Animate state tint independently of the surface. Native Material controls own their ripple. */
+@property --ep-tint {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+:is(
+  .chips button, .list-actions button, .pair-actions button, .result-tools-toggle, .list-chip,
+  .segmented button, .icon-button, .map-veil button, .flow-preview-actions button, .map-rank-focus button,
+  .place-options form button, .nearest-actions button, .view-station, .map-view-controls button, .map-about-action,
+  .install-banner button, .mobile-view-btn, .first-query-toggle, .export, .retry, .stepper button,
+  .availability-banner button, .explore-cond-toggle, .pill, .wide-toggle, .scopes button, .quick-hours button,
+  .entrance-period button, .nearby-tabs button, .map-tools summary, .map-reset, .map-only-toggle,
+  .primary, .pwa-install-btn, .place-locate, .sheet-close, .map-angle, .overlay-fold, .pause, .mobile-back,
+  .mobile-map-link, .mobile-secondary, .peer-swap, .peer-map-btn, .pair-swap-btn, .direct-submit, .more, app-rank-chart button, app-time-player button, app-about .close, app-crowd .close, .preview-rank-link,
+  .motion-tabs button, .first-query-matches button, .first-query-presets button, .query-paths button,
+  .section-toggle, .detail-actions button, .ranking li button, .mobile-view-menu button,
+  .layer-options button, .line-stations button, .history-list :is(a, button), .day, .first-query summary, .direct-pair summary,
+  .station-history summary, .fav-chip, .maplibregl-ctrl-group button
+):not(:disabled, [aria-disabled='true'], [matButton], [mat-icon-button], mat-slide-toggle *) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor var(--ep-tint, 0%), transparent) 0 0) !important;
+  transition: --ep-tint var(--motion-state), background-color var(--motion-state),
+    color var(--motion-state), border-color var(--motion-state), box-shadow var(--motion-state),
+    opacity var(--motion-state), border-radius var(--motion-control), transform var(--motion-control);
+  @media (hover: hover) { &:hover { --ep-tint: var(--state-hover); } }
+  &:focus-visible, &:active { --ep-tint: var(--state-press); }
+}
+
+/* The icon compresses inside the target. Keep its own rotation and translation intact. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion]) .workspace :is(button:enabled, summary) > :is(svg, .maplibregl-ctrl-icon) {
+    transition: scale var(--motion-control), rotate var(--motion-control), transform var(--motion-control),
+      stroke-width var(--motion-state), color var(--motion-state), opacity var(--motion-state);
+  }
+  html:not([data-reduced-motion]) .workspace :is(button:enabled, summary):active > :is(svg, .maplibregl-ctrl-icon) {
+    scale: .88;
+  }
+  /* A 999px radius would stay clamped almost until the end of the interpolation. */
+  html:not([data-reduced-motion]) .workspace :is(.chips, .segmented, .quick-hours, .scopes, .nearby-tabs, .entrance-period) button:not([aria-pressed='true'], [aria-current]) {
+    --shape-action: calc(var(--target-touch) / 2);
+  }
+  html:not([data-reduced-motion]) .workspace :is(button:enabled, summary):active {
+    --shape-action: var(--r-s);
+  }
 }
 
 @keyframes surface-pop {
@@ -54,7 +105,7 @@
   pointer-events: none;
   z-index: -1;
   transform: translateX(calc(var(--tab-index, 0) * (100% + var(--tab-gap))));
-  transition: transform var(--dur-slow) var(--ease-spatial), opacity var(--dur-fast) var(--ease-effects);
+  transition: transform var(--motion-control), opacity var(--motion-state);
 }
 .motion-tabs:not(:has(> [aria-pressed='true'], > [aria-current='page']))::before { opacity: 0; }
 .motion-tabs.mobile-nav { --tab-color: var(--secondary-container); --tab-inset: 4px; }
@@ -66,12 +117,34 @@
   border-bottom-color: transparent;
 }
 
-@keyframes content-arrive { from { opacity: .45; translate: 0 4px; } }
-.content-arrive { animation: content-arrive var(--dur-mid) var(--ease-effects); }
+@keyframes content-arrive { from { translate: 0 4px; } }
+.content-arrive { animation: content-arrive var(--motion-control), surface-fade var(--motion-state); }
 :where(app-root[data-layout='compact']) .workspace[data-mobile-page='list'] :is(.explore-result, .ranking),
 :where(app-root[data-layout='compact']) .workspace[data-mobile-page='conditions'] :is(.conditions, #explore-query-body) {
-  animation: panel-in var(--dur-mid) var(--ease-spatial);
+  animation: content-arrive var(--motion-panel), surface-fade var(--motion-fade);
 }
+
+/* Reveal a group once. Re-ranking or filtering does not replay each row. */
+.first-query-matches, .first-query-presets, .direct-pair[open] > :not(summary),
+.peer-picker, .station-info-body, .group-flow-options, .result-tools-body {
+  animation: surface-pop var(--motion-control), surface-fade var(--motion-state);
+  transform-origin: top center;
+}
+.basemap-toast, .install-banner {
+  animation: content-arrive var(--motion-panel), surface-fade var(--motion-fade);
+}
+.empty-state, .first-query-empty, .place-tip, .notice, dialog[open]::backdrop {
+  animation: surface-fade var(--motion-fade);
+}
+.map-view-controls.camera-open > button:not(.camera-toggle) {
+  animation: content-arrive var(--motion-control), surface-fade var(--motion-state);
+}
+.first-query-search:focus-within .station-search-bar > svg {
+  color: var(--focus);
+}
+.station-search-bar > svg { transition: color var(--motion-state); }
+.first-query-toggle[aria-expanded='true'] > svg { rotate: 180deg; }
+.map-tools details[open] > .layer-options { transform-origin: top right; }
 
 /* The destination transforms stay in the chart rules. Newly visible fills start at the axis. */
 @starting-style {
@@ -94,10 +167,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .motion-tabs::before { transition: none; }
+  dialog::backdrop { animation: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
-html[data-reduced-motion] *, html[data-reduced-motion] *::before, html[data-reduced-motion] *::after,
+html[data-reduced-motion] dialog::backdrop, html[data-reduced-motion] *, html[data-reduced-motion] *::before, html[data-reduced-motion] *::after,
 html[data-reduced-motion] ::view-transition-group(*), html[data-reduced-motion] ::view-transition-old(*), html[data-reduced-motion] ::view-transition-new(*) {
   animation: none !important;
   transition: none !important;

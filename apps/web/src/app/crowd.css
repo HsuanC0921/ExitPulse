@@ -6,8 +6,8 @@ dialog.crowd {
   --lh-crowd-hero: round(up, 1.12em, 4px);
   width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); box-sizing: border-box; border: 0; background: var(--panel-2); color: var(--ink); overflow: hidden;
 }
-dialog.crowd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: crowd-in var(--dur-spatial-fast) var(--ease-spatial); }
-@keyframes crowd-in { from { opacity: 0; scale: .98; } }
+dialog.crowd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: crowd-in var(--motion-panel), surface-fade var(--motion-fade); }
+@keyframes crowd-in { from { scale: .98; } }
 header { display: flex; align-items: center; gap: var(--sp-2) var(--sp-5); flex-wrap: wrap; padding: 14px 64px 14px 24px; }
 h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--weight-emphasis-large); line-height: var(--lh-ui); }
 .unit { flex: 1; margin: 0; color: var(--ink-2); font-size: var(--fs-s); }

@@ -66,13 +66,12 @@
 .history-event { display: grid; min-width: 0; }
 .history-event strong { font-size: var(--type-ui); line-height: var(--lh-ui); word-break: normal; overflow-wrap: break-word; text-wrap: balance; }
 .history-event span { color: var(--ink-2); font-size: var(--fs-xs); line-height: var(--lh-body); word-break: normal; overflow-wrap: break-word; text-wrap: pretty; }
-@keyframes hist-in { from { opacity: 0; transform: translateY(-4px); } }
-.station-history[open] .history-list { animation: hist-in var(--dur-mid) var(--ease-spatial); }
+@keyframes hist-in { from { transform: translateY(-4px); } }
+.station-history[open] .history-list { animation: hist-in var(--motion-control), surface-fade var(--motion-state); }
 
 .station-history > summary:focus-visible, .history-list a:focus-visible, .history-list button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .history-list a, .history-list button { display: inline-flex; align-items: center; min-height: var(--target-touch); padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--r-s); background: transparent; color: inherit; font: inherit; font-size: var(--fs-xs); text-decoration: none; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-effects), border-color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast); }
 .history-list a:hover, .history-list button:hover { background: var(--panel-2); }
-.history-list a:active, .history-list button:active { transform: scale(.98); }
 .history-list button { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,7 +3,6 @@
 .workspace { --map-edge: max(16px, var(--safe-right)); --map-tools-y: calc(16px + var(--safe-top)); --map-only-width: max(104px, 6.5rem); }
 .map-tools { position: absolute; top: var(--map-tools-y); right: calc(var(--map-edge) + var(--map-only-width) + 6px); z-index: 6; display: flex; gap: var(--sp-tight); border: 1px solid var(--hairline); border-radius: var(--shape-action); background: var(--panel); box-shadow: var(--shadow); }
 .map-reset, .map-tools summary { display: flex; min-height: var(--target-touch); min-width: var(--target-touch); align-items: center; justify-content: center; gap: var(--sp-1); padding: 0 10px; border: 0; border-radius: var(--shape-action); background: none; color: var(--ink); font-size: var(--type-label); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast), border-radius var(--dur-spatial-fast) var(--ease-spatial-fast); }
-.map-tools :is(button, summary):active { transform: scale(.97); }
 .map-tools :is(button, summary):focus-visible { outline-offset: -4px; }
 .map-rank-focus { position: absolute; z-index: 2; top: calc(68px + var(--safe-top)); right: max(16px, var(--safe-right)); display: flex; align-items: center; gap: var(--sp-tight); padding: 4px; border: 1px solid var(--rule); border-radius: var(--shape-action); background: var(--panel); box-shadow: var(--shadow); }
 .map-rank-focus button { min-width: var(--target-touch); min-height: var(--target-touch); padding: 0 10px; border: 0; border-radius: var(--shape-action); background: none; color: var(--ink-2); font-size: var(--type-label); font-weight: var(--weight-action); transition: background-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast), border-radius var(--dur-spatial-fast) var(--ease-spatial-fast); }
@@ -142,10 +141,10 @@
 .station-badges { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; justify-self: start; }
 
 /* 站對弧線上的變化量標籤，只看不點 */
-.pair-chip { display: grid; justify-items: center; gap: var(--sp-tight); padding: 6px 12px 8px; border-radius: var(--r-l); background: var(--ink); color: var(--panel); box-shadow: var(--shadow-lg); pointer-events: none; animation: chip-in var(--dur-mid) var(--ease-spatial); }
+.pair-chip { display: grid; justify-items: center; gap: var(--sp-tight); padding: 6px 12px 8px; border-radius: var(--r-l); background: var(--ink); color: var(--panel); box-shadow: var(--shadow-lg); pointer-events: none; animation: chip-in var(--motion-control), surface-fade var(--motion-state); }
 .pair-chip strong { font-size: var(--fs-xl); font-weight: var(--weight-emphasis-large); line-height: var(--lh-ui); font-variant-numeric: tabular-nums; }
 .pair-chip span { font-size: var(--fs-xs); font-weight: var(--weight-action); line-height: var(--lh-ui); opacity: .85; font-variant-numeric: tabular-nums; white-space: nowrap; }
-@keyframes chip-in { from { opacity: 0; scale: .96; } }
+@keyframes chip-in { from { scale: .96; } }
 .map-tools details[open] > .layer-options { animation: surface-pop var(--dur-spatial-fast) var(--ease-spatial-fast), surface-fade var(--dur-fast) var(--ease-effects); }
 @media (prefers-reduced-motion: reduce) { .pair-chip { animation: none; } }
 

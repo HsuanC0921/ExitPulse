@@ -8,7 +8,7 @@
       <p class="first-query-sub">臺北捷運旅次@if (latestMonth()) { · 收錄至 {{ latestMonth() }} }</p>
     </div>
     <button type="button" class="first-query-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? '展開查詢卡片' : '收合以露出地圖'" (click)="toggleCollapsed()">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="collapsed() ? 'M6 9l6 6 6-6' : 'M18 15l-6-6-6 6'"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </button>
   </div>
 

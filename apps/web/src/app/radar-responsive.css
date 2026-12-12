@@ -122,7 +122,6 @@ app-root[data-layout='compact'] { --tabbar: calc(max(64px, 40px + 1.5rem) + var(
 .fav-pairs { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-2); }
 .fav-chip { min-height: var(--target); padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--r-pill); background: var(--panel); color: var(--ink); font-size: var(--fs-xs); font-weight: var(--weight-action); transition: background-color var(--dur-fast) var(--ease-effects), border-color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast); }
 .fav-chip:hover { background: var(--panel-2); border-color: var(--ink-2); }
-.fav-chip:active { transform: scale(.97); }
 /* 底圖狀態要浮在流向列之上，失敗時的重試鈕才按得到 */
 @media (min-width: 721px) { .workspace:has(.flowbar) :is(.map-veil, .map-busy) { bottom: 148px; z-index: 3; } }
 .workspace.map-fullscreen > :not(.map, .device-status-area, .exit-fullscreen),

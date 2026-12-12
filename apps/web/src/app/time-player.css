@@ -14,7 +14,6 @@ h2 { margin: 0; font-size: var(--fs-m); font-weight: var(--weight-emphasis); lin
 .station-info-link { flex: none; padding-inline: 8px; text-decoration: underline; text-underline-offset: 3px; }
 .player-heading h2 { flex: 1; }
 button { min-height: var(--target-touch); border: 0; border-radius: var(--shape-action); background: none; color: var(--ink); font-size: var(--fs-xs); transition: background-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects), transform var(--dur-spatial-fast) var(--ease-spatial-fast), border-radius var(--dur-spatial-fast) var(--ease-spatial-fast); }
-button:active:not(:disabled) { transform: scale(.97); }
 button:disabled { opacity: .45; cursor: default; }
 .date-link { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--target); padding: 6px 4px; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
 .start { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--sp-2); min-width: 0; width: 100%; padding: 6px 10px; background: var(--action); color: var(--on-action); font-weight: var(--weight-action); text-align: left; }
@@ -132,5 +131,4 @@ button:disabled { opacity: .45; cursor: default; }
   .time-track { min-height: var(--target-touch); height: var(--target-touch); }
   .player-foot, .player-state, .player-state .retry-hour { min-height: var(--target-touch); }
 }
-.compact-time, .date-stepper { animation: timeline-controls-in var(--dur-mid) var(--ease-spatial); }
-@keyframes timeline-controls-in { from { opacity: 0; } }
+.compact-time, .date-stepper { animation: surface-fade var(--motion-fade); }

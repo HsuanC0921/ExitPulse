@@ -1,6 +1,6 @@
 # OpenSpec 驗收追溯
 
-2.0.1 的 6 份主規格共列 96 個情境，96 個都有對應的驗收證據。下表逐項列出實作、驗收證據與適用範圍。[追溯測試](../tests/test_spec_traceability.py)會比對情境名稱、規格行號、實作和證據檔案，並核對程式符號所在行。這項檢查只確認紀錄完整，實際行為由各列的測試或實測紀錄確認。
+目前 6 份主規格共列 98 個情境，98 個都有對應的驗收證據。下表逐項列出實作、驗收證據與適用範圍。[追溯測試](../tests/test_spec_traceability.py)會比對情境名稱、規格行號、實作和證據檔案，並核對程式符號所在行。這項檢查只確認紀錄完整，實際行為由各列的測試或實測紀錄確認。
 
 ## 本機範圍
 
@@ -93,6 +93,8 @@
 | [放大文字後閱讀與操作](../openspec/specs/map-workspace/spec.md#L158) | [radar-responsive.css](../apps/web/src/app/radar-responsive.css) | [text-clipping.mjs](../apps/web/e2e/text-clipping.mjs) | 已驗。九組視窗及文字比例檢查裁切和溢出。 |
 | [找到視角並回到地圖](../openspec/specs/map-workspace/spec.md#L167) | [radar.ts](../apps/web/src/app/radar.ts) | [guided-query.mjs](../apps/web/e2e/guided-query.mjs) | 已驗。開關視角、Esc、切頁後保留縮放與中心點。 |
 | [首屏載入品牌與繁中字型](../openspec/specs/map-workspace/spec.md#L176) | [brand.css](../apps/web/src/app/brand.css) | [fonts.mjs](../apps/web/e2e/fonts.mjs) | 已驗。檢查兩個字重、分片預載與字型下載失敗時選站。 |
+| [按下、選取及快速切換控制項](../openspec/specs/map-workspace/spec.md#L185) | [interface-motion.css](../apps/web/src/app/interface-motion.css)、[control-motion.ts](../apps/web/src/app/control-motion.ts) | [interaction-motion.mjs](../apps/web/e2e/interaction-motion.mjs)、[m3-acceptance.mjs](../apps/web/e2e/m3-acceptance.mjs) | 本機已驗。按壓範圍固定、焦點可見，手機連續切換後顯示最後選取的頁面。 |
+| [開啟面板或啟用減少動態](../openspec/specs/map-workspace/spec.md#L189) | [interface-motion.css](../apps/web/src/app/interface-motion.css)、[motion-preference.ts](../apps/web/src/app/motion-preference.ts) | [interaction-motion.mjs](../apps/web/e2e/interaction-motion.mjs) | 本機已驗。開關選單與對話框、手機視角工具及操作中切換動態偏好。 |
 
 ## 查詢模式
 

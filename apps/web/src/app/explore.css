@@ -63,7 +63,6 @@ app-explore .chips button { min-width: 0; padding-inline: 6px; }
 .section-tabs{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:0;box-shadow:none;border-radius:var(--r-l);background:var(--surface-container)}
 .section-tabs button{min-width:0;padding:6px 2px;font-size: var(--fs-s);white-space:normal;overflow-wrap:anywhere;line-height: var(--lh-ui);transition: background-color var(--dur-fast) var(--ease-effects), color var(--dur-fast) var(--ease-effects)}
 .wide-toggle{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-1);min-height: var(--target);padding:0 10px;border-radius: var(--shape-action);font-size:var(--fs-xs);white-space:nowrap;flex:none}
-.pill:active{transform:scale(.985)}
 .wide-toggle svg { width: var(--icon-inline); height: var(--icon-inline); }
 .export, .retry, .stepper button { border-radius: var(--shape-action); }
 .retry { border: 1px solid var(--ink); background: var(--panel); color: var(--ink); font-weight: var(--weight-action); }

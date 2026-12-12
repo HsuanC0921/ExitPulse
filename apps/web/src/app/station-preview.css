@@ -1,5 +1,5 @@
 /* 車站預覽、出入口與周邊資訊 */
-.station-preview { position: absolute; z-index: 3; top: calc(68px + var(--safe-top)); right: max(16px, var(--safe-right)); display: grid; gap: var(--sp-2); width: min(308px, calc(100vw - 24px)); max-height: min(32rem, 66dvh); padding: 10px 14px 12px; border-radius: var(--r-l); background: var(--panel); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; animation: chip-in var(--dur-spatial-fast) var(--ease-spatial); }
+.station-preview { position: absolute; z-index: 3; top: calc(68px + var(--safe-top)); right: max(16px, var(--safe-right)); display: grid; gap: var(--sp-2); width: min(308px, calc(100vw - 24px)); max-height: min(32rem, 66dvh); padding: 10px 14px 12px; border-radius: var(--r-l); background: var(--panel); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; animation: chip-in var(--motion-control), surface-fade var(--motion-state); }
 .station-preview-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .station-preview-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
 .station-preview.preview-compact > :not(.station-preview-head) { display: none; }

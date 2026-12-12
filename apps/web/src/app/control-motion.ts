@@ -19,10 +19,14 @@ export function moveControls(host: Element, selector: string, injector: Injector
           const after = control.getBoundingClientRect();
           return { control, x: before.left - after.left + (before.width - after.width) / 2, y: before.top - after.top };
         });
+      if (!moves.length) return;
+      const tokens = getComputedStyle(document.documentElement);
+      const duration = parseFloat(tokens.getPropertyValue('--dur-spatial-fast'));
+      const easing = tokens.getPropertyValue('--ease-spatial-fast').trim();
       for (const { control, x, y } of moves) {
         if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
         control.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], {
-          id: 'control-position', duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)',
+          id: 'control-position', duration, easing,
         });
       }
     },

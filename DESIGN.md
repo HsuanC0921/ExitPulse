@@ -184,7 +184,9 @@ Material 色彩角色由 `apps/web/src/material-theme.scss` 以 azure 色票產�
 
 切換分頁時，選取標記沿分頁列滑動，內容短暫淡入，按鈕位置固定。地圖移動動畫為 1.1 秒。
 
-介面互動只用 `interface-motion.css` 的 token（定義在 `:root`）。顏色、底色、外框色、陰影與透明度用 effects：`--dur-fast`（150ms）或 `--dur-mid`（200ms）配 `--ease-effects`，不超越終點。位移、縮放、尺寸與圓角用 spatial：`--dur-spatial-fast`（350ms）配 `--ease-spatial-fast`，有輕微回彈；面板與提示進場用 `--ease-spatial`。資料圖形（長條、計量條）的成長動畫不用回彈曲線，以免短暫誇大數值。
+[Material 3 MotionScheme](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme) 區分空間與視覺效果。網頁以 [interface-motion.css](apps/web/src/app/interface-motion.css) 的曲線近似彈簧。按下時圖示縮至 88%，按鈕的可點範圍不變。選取標記、圖示和圓角採 `--motion-control`（350ms），面板採 `--motion-panel`（500ms）。狀態層採 `--motion-state`（150ms），一般淡入採 `--motion-fade`（200ms）。透明度與資料圖形不回彈，避免誇大數值。使用者可以在過渡途中再次操作。
+
+從 `apps/web` 執行 `node e2e/interaction-motion.mjs`，驗證按壓範圍、鍵盤焦點、選單、對話框、手機分頁、視角工具及兩種減少動態偏好。
 
 縮減動態（`prefers-reduced-motion: reduce`）時：數字直接顯示終值，地圖直接定位，粒子停在靜態畫面（時間播放停在現期），CSS 過渡全部關閉。
 

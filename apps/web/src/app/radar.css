@@ -160,7 +160,6 @@ button { cursor: pointer; }
 @container (max-width: 18em) { .view-tabs.segmented button svg { display: none; } }
 .primary svg { transition: transform var(--dur-spatial-fast) var(--ease-spatial-fast); }
 .primary:hover:not(:disabled) svg { transform: translateX(3px); }
-.primary:active:not(:disabled) { transform: scale(.985); }
 .view-tabs.segmented button[aria-pressed='true'] { background: none; color: var(--on-secondary-container); font-weight: var(--weight-emphasis); }
 .view-tabs button:focus-visible { outline-offset: -4px; }
 
@@ -264,7 +263,5 @@ button { cursor: pointer; }
 .workspace .detail, .workspace .station-preview { transition: opacity var(--dur-mid) var(--ease-effects); }
 @media (max-width: 720px) { .workspace .panel { transition: opacity var(--dur-fast) var(--ease-effects), display .16s; transition-behavior: allow-discrete; } }
 .workspace.map-active .panel:not(.closed), .workspace.map-active .detail:not(.closed), .workspace.map-active .station-preview { opacity: .84; }
-@keyframes panel-in { from { opacity: 0; } }
-.ranking li button:active { background: var(--panel-2); transform: scale(.995); }
-.detail:not(.closed) { animation: panel-in var(--dur-mid) var(--ease-spatial); }
+.ranking li button:active { background: var(--panel-2); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
