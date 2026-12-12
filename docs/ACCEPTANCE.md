@@ -12,6 +12,10 @@
 
 後端以本機 PostgreSQL 連線執行 `python -m unittest discover -s tests`。前端執行 `npm --prefix apps/web test` 與 `npm --prefix apps/web run build`。瀏覽器測試使用 `EXITPULSE_BASE_URL=http://127.0.0.1:4200` 執行 `npm --prefix apps/web run test:e2e`，由前端開發代理轉送本機 5011 的 API。執行環境以 `NODE_PATH` 指向既有的 Playwright 套件，`PLAYWRIGHT_CHROME_EXE` 指向本機 Chrome。結果見 [進度紀錄](PROGRESS.md)。
 
+## 2.0.1 發布產物與正式站
+
+- [部署流程](https://github.com/HsuanC0921/ExitPulse/actions/runs/48970488012)與正式站驗收通過。VPS 已使用 `pg_dump` 18.7，唯讀匯出、舊版資源、靜態比較、本機告警與瀏覽器測試範圍見[進度紀錄](PROGRESS.md#2026-12-12-201-發布驗收)。正式資料庫沒有執行還原或人工匯入。
+
 ## 2.0.0 發布產物與正式站
 
 - [GitHub Release](https://github.com/HsuanC0921/ExitPulse/releases/tag/v2.0.0) 的前端壓縮檔通過 SHA-256 核對。使用該壓縮檔連公開 API，在瀏覽器通過版本、逐時雙向人次和全線排行單位檢查。
@@ -130,7 +134,7 @@
 | [輔助資料更新失敗](../openspec/specs/security-and-ops/spec.md#L57) | [update_auxiliary.py](../tools/update_auxiliary.py)、[update-all.sh](../deploy/update-all.sh) | [test_setup_and_aux.py](../tests/test_setup_and_aux.py)、[test_station_info.py](../tests/test_station_info.py) | 已驗。模擬人口資料更新失敗，確認保留舊檔，且本機 HTTPS 接收端收到一筆含失敗來源的告警。未設定時略過，無效網址不會蓋掉原始錯誤。正式站未設定收件管道，未測外部送達。 |
 | [同一次排程檢查兩年假日曆](../openspec/specs/security-and-ops/spec.md#L61) | [update_auxiliary.py](../tools/update_auxiliary.py)（[main](../tools/update_auxiliary.py#L136)）、[exitpulse-aux.timer](../deploy/systemd/exitpulse-aux.timer) | [test_setup_and_aux.py](../tests/test_setup_and_aux.py)（[`test_auxiliary_run_writes_both_holiday_years_before_one_rebuild`](../tests/test_setup_and_aux.py#L71)） | 已驗。以暫存目錄實寫兩年資料，核對只重建一次。 |
 | [驗收後端資料行為](../openspec/specs/security-and-ops/spec.md#L69) | [ci.yml](../.github/workflows/ci.yml)、[test_api_db.py](../tests/test_api_db.py) | [test_api_db.py](../tests/test_api_db.py)、[test_query_od.py](../tests/test_query_od.py) | 已驗。本輪使用本機 PostgreSQL 執行整套後端，無資料庫略過。 |
-| [驗收端到端發布行為](../openspec/specs/security-and-ops/spec.md#L73) | [release.yml](../.github/workflows/release.yml)、[smoke.py](../tools/smoke.py)、[package.json](../apps/web/package.json) | [tools/smoke.py](../tools/smoke.py)、[ux-smoke.mjs](../apps/web/e2e/ux-smoke.mjs)、[PROGRESS.md](../docs/PROGRESS.md) | 已驗。`2.0.0` 正式 API 及網頁的 `tools/smoke.py` 通過 15 項。本機也通過前端單元測試、正式建置及 Chrome E2E。 |
+| [驗收端到端發布行為](../openspec/specs/security-and-ops/spec.md#L73) | [release.yml](../.github/workflows/release.yml)、[smoke.py](../tools/smoke.py)、[package.json](../apps/web/package.json) | [tools/smoke.py](../tools/smoke.py)、[ux-smoke.mjs](../apps/web/e2e/ux-smoke.mjs)、[PROGRESS.md](../docs/PROGRESS.md) | 已驗。`2.0.1` 正式 API 及網頁的 `tools/smoke.py` 通過 15 項。本機也通過前端單元測試、正式建置及 Chrome E2E。 |
 | [CI 先驗證 OpenSpec](../openspec/specs/security-and-ops/spec.md#L77) | [ci.yml](../.github/workflows/ci.yml)、[spec.md](../openspec/specs/security-and-ops/spec.md) | [tasks.md](../openspec/changes/archive/2026-12-11-require-openspec-verification/tasks.md)、[GitHub Actions run 48726588274](https://github.com/HsuanC0921/ExitPulse/actions/runs/48726588274) | 已驗。CI 先通過 strict 與 archived，再通過前後端測試、建置及安全掃描。 |
 
 ## 車站與周邊資訊

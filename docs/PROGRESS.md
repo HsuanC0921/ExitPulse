@@ -2,6 +2,10 @@
 
 ## 2026-12-12 2.0.1 發布驗收
 
+- [發布與部署](https://github.com/HsuanC0921/ExitPulse/actions/runs/48970488012)通過。VPS 與 [v2.0.1](https://github.com/HsuanC0921/ExitPulse/releases/tag/v2.0.1) 同為 `758dc4c`，Release 壓縮檔的 SHA-256 相符。正式站與壓縮檔都使用 `main-PKFBASQJ.js`。上一版 `main-3XJPPQDE.js` 仍回 200，`od/default.json` 切版前後 SHA-256 一致。
+- VPS 的 `pg_dump` 和資料庫均為 18.7。以正式 API 容器唯讀匯出 `exitpulse_catalog` 和 `exitpulse_ref` 到 `/dev/null` 成功，沒有寫入正式資料庫。兩個更新排程均啟用。在 VPS 暫存目錄執行升級腳本副本，模擬錯誤的發布參數，確認標準錯誤和 `data/alerts.log` 都留下時間、任務及錯誤碼。正式排程的標準錯誤由 systemd journal 收錄。
+- 正式站 `/ready` 和 15 項 smoke 檢查通過。瀏覽器核對 2.0.1 版本、排行人次、逐時雙向讀值、首頁重試、手機視角、放大文字及三種底圖斷線恢復。另用瀏覽器攔截臺灣地圖圖磚，先回 503 再回測試圖片，確認重試後可切換主題、保留站對與網址，且沒有繪圖例外。
+- 本機完整 E2E 通過。測試曾在單站操作期間出現一次 `NG0956` 開發模式警告，尚未定位是哪個清單，沒有觀察到操作失敗。
 - PostgreSQL 18.7 隔離測試庫建立 `exitpulse_catalog` 和 `exitpulse_ref`，以 API 映像執行備份，再將 SQL 還原至另一個空資料庫。兩個 schema 的測試值皆相符。
 - [失敗回復測試](../tests/test_release_recovery.py)模擬備份、查詢驗收、產生靜態比較與檔案替換失敗，核對目錄和檔案。另在 Linux 暫存 Git 專案驗證提交不符時中止，以及連續切版只保留上一版的雜湊資源。
 - Windows 連本機 PostgreSQL 執行後端測試，126 項通過，僅 Linux 部署測試略過。該項另在 Linux 容器通過。前端 69 項及正式建置通過，正式建置「關於」在 1440、320、390px 都顯示 2.0.1。
