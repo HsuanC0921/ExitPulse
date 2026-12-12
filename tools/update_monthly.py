@@ -1,4 +1,4 @@
-"""每月自動更新排程腳本：檢查索引 -> 假日曆守門 -> 單線程匯入 -> 新站座標檢查 -> 對帳與合理性檢查 -> 備份 -> 發布 -> 冒煙測試。
+"""每月自動更新排程腳本：檢查索引 -> 假日曆守門 -> 匯入 -> 對帳與合理性檢查 -> 備份 -> 新站座標檢查 -> 發布 -> 冒煙測試。
 
 環境變數：
 - EXITPULSE_DATABASE_URL：PostgreSQL 連線字串
@@ -25,6 +25,8 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import import_od
 import od_postgres
 import rollback_month
+import build_ref
+import verify_od
 
 
 def notify(message: str, is_error: bool = False):
@@ -175,16 +177,19 @@ def main():
     for month in pending:
         try:
             check_holiday_file(month[:4])
-            run_step(f'匯入 {month}（單執行緒防記憶體尖峰）', ['tools/import_od_range.py', month, month, '--jobs', '1'])
-
-            ref_res = run_step('更新參考資料並檢查新站座標', ['tools/build_ref.py'], capture=True)
-            if 'no coordinates for:' in (ref_res.stdout or ''):
-                raise RuntimeError('偵測到新通車車站缺少座標（unplaced），已阻斷發布，請先補齊座標資料。')
-
-            run_step(f'對帳 {month}', ['tools/verify_od.py', month, month])
             with od_postgres.database() as db:
+                od_postgres.init_catalog(db)
+                if od_postgres.month_exists(db, month):
+                    continue
+                import_od.build(month, staging_db=db)
+                od_postgres.search_schema(db, od_postgres.month_schema(month))
+                verify_od.verify_month(db, month)
                 check_volume_sanity(db, month)
+                # 在重建參考表前備份，避免 pg_dump 等待這筆交易持有的表鎖。
                 backup_catalog_and_ref()
+                _, missing = build_ref.rebuild(db, pending=month)
+                if missing:
+                    raise RuntimeError('車站缺少座標，已阻斷發布：' + '、'.join(missing))
                 od_postgres.publish_month(db, month)
                 db.commit()
 
@@ -196,7 +201,7 @@ def main():
                 # 驗收前沿用原檔。新檔寫完才切換，任何一步失敗都撤回目錄。
                 regenerate_default_json(month)
             except Exception:
-                rollback_month.rollback(month, drop_schema=False)
+                rollback_month.rollback(month, drop_schema=False, rebuild_reference=True)
                 raise
 
             # 清理暫存 CSV 避免長期佔用 VPS 磁碟

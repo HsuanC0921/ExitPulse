@@ -157,7 +157,7 @@ class AuxiliaryYearsTests(unittest.TestCase):
                     patch.object(update_auxiliary, 'update_holiday', return_value=False), \
                     patch.object(update_auxiliary, 'update_metro_map', side_effect=RuntimeError('overpass 502')), \
                     patch.object(update_auxiliary, 'send_alert') as alert:
-                update_auxiliary.main()
+                self.assertEqual(update_auxiliary.main(), 1)
             alert.assert_called_once_with('ExitPulse 輔助資料更新失敗', '未更新：捷運路網圖資')
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js is required for the metro-fetch integration test')
@@ -284,7 +284,7 @@ class NotifyTests(unittest.TestCase):
                       patch.object(sys, 'argv', ['update_auxiliary.py', '--year', '2026', '--skip-station-info']),
                       patch.object(update_auxiliary, 'update_holiday', return_value=False),
                       patch.object(update_auxiliary, 'update_district_population', side_effect=OSError('offline'))):
-                    update_auxiliary.main()
+                    self.assertEqual(update_auxiliary.main(), 1)
             finally:
                 server.shutdown()
                 worker.join()

@@ -186,7 +186,7 @@ async function verifyAbout(browser, baseUrl) {
 
   const consoleErrors = [];
   const pageErrors = [];
-  page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' || m.text().includes('NG0956')) consoleErrors.push(`${m.location().url} ${m.text()}`); });
   page.on('pageerror', e => pageErrors.push(String(e)));
 
   try {

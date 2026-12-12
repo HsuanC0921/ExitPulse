@@ -41,58 +41,65 @@ def calendar():
     return days
 
 
-def main():
+def rebuild(db, pending=None):
     geo = {f['properties']['name']: f for f in json.loads(STATIONS.read_text(encoding='utf-8'))['features']}
     names, aliases, presence, present_dates = {}, {}, defaultdict(set), set()
     unplaced = []
+    shards = months(db)
+    if pending is not None:
+        shards = sorted([*shards, pending])
+    for month in shards:
+        search_schema(db, month_schema(month))
+        meta = metadata(db)
+        present_dates.update(meta['dates'])
+        for raw in meta['stations']:
+            name = canonical(raw)
+            names.setdefault(name, len(names) + 1)
+            aliases[raw] = name
+            presence[name].add(month)
+    write_schema(db, REFERENCE_SCHEMA)
+    create_table(db, 'station', REF_TABLES['station'])
+    stations, station_months = [], []
+    for name, sid in names.items():
+        f = geo.get(name) or geo.get(name + '站')
+        available = sorted(presence[name])
+        if f is None:
+            unplaced.append(name)
+        lon, lat = (f['geometry']['coordinates'] if f else (None, None))
+        stations.append((sid, name, f['properties']['lines'] if f else None, lon, lat, available[0], available[-1]))
+        station_months.extend((sid, m) for m in available)
+    copy_rows(db, 'station', stations)
+    finish_table(db, 'station', REF_TABLES['station'])
+    for table in ('station_month', 'station_alias', 'day'):
+        create_table(db, table, REF_TABLES[table])
+    copy_rows(db, 'station_month', station_months)
+    copy_rows(db, 'station_alias', ((raw, names[name]) for raw, name in aliases.items()))
+    cal = calendar()
+    for d in sorted(present_dates):
+        cal.setdefault(d, (date.fromisoformat(d).weekday() >= 5, False, None))
+    copy_rows(db, 'day', ((d, d[:7], int(w), int(o), n, int(d in present_dates)) for d, (w, o, n) in sorted(cal.items())))
+    for table in ('station_month', 'station_alias', 'day'):
+        finish_table(db, table, REF_TABLES[table])
+    create_table(db, 'station_day', REF_TABLES['station_day'])
+    for month in shards:
+        search_schema(db, month_schema(month))
+        sums = defaultdict(lambda: [0, 0])
+        for d, station, entries, exits in db.execute('SELECT date,station,SUM(entries)::bigint,SUM(exits)::bigint FROM station_hours GROUP BY date,station'):
+            s = sums[(names[canonical(station)], d)]
+            s[0] += entries
+            s[1] += exits
+        search_schema(db, REFERENCE_SCHEMA)
+        copy_rows(db, 'station_day', ((sid, d, e, x) for (sid, d), (e, x) in sums.items()))
+    finish_table(db, 'station_day', REF_TABLES['station_day'])
+    index_reference(db)
+    counts = {t: db.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('station', 'station_alias', 'day', 'station_day')}
+    return counts, unplaced
+
+
+def main():
     with database() as db:
         db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
-        shards = months(db)
-        for month in shards:
-            search_schema(db, month_schema(month))
-            meta = metadata(db)
-            present_dates.update(meta['dates'])
-            for raw in meta['stations']:
-                name = canonical(raw)
-                names.setdefault(name, len(names) + 1)
-                aliases[raw] = name
-                presence[name].add(month)
-        write_schema(db, REFERENCE_SCHEMA)
-        create_table(db, 'station', REF_TABLES['station'])
-        stations, station_months = [], []
-        for name, sid in names.items():
-            f = geo.get(name) or geo.get(name + '站')
-            available = sorted(presence[name])
-            if f is None:
-                unplaced.append(name)
-            lon, lat = (f['geometry']['coordinates'] if f else (None, None))
-            stations.append((sid, name, f['properties']['lines'] if f else None, lon, lat, available[0], available[-1]))
-            station_months.extend((sid, m) for m in available)
-        copy_rows(db, 'station', stations)
-        finish_table(db, 'station', REF_TABLES['station'])
-        for table in ('station_month', 'station_alias', 'day'):
-            create_table(db, table, REF_TABLES[table])
-        copy_rows(db, 'station_month', station_months)
-        copy_rows(db, 'station_alias', ((raw, names[name]) for raw, name in aliases.items()))
-        cal = calendar()
-        for d in sorted(present_dates):
-            cal.setdefault(d, (date.fromisoformat(d).weekday() >= 5, False, None))
-        copy_rows(db, 'day', ((d, d[:7], int(w), int(o), n, int(d in present_dates)) for d, (w, o, n) in sorted(cal.items())))
-        for table in ('station_month', 'station_alias', 'day'):
-            finish_table(db, table, REF_TABLES[table])
-        create_table(db, 'station_day', REF_TABLES['station_day'])
-        for month in shards:
-            search_schema(db, month_schema(month))
-            sums = defaultdict(lambda: [0, 0])
-            for d, station, entries, exits in db.execute('SELECT date,station,SUM(entries)::bigint,SUM(exits)::bigint FROM station_hours GROUP BY date,station'):
-                s = sums[(names[canonical(station)], d)]
-                s[0] += entries
-                s[1] += exits
-            search_schema(db, REFERENCE_SCHEMA)
-            copy_rows(db, 'station_day', ((sid, d, e, x) for (sid, d), (e, x) in sums.items()))
-        finish_table(db, 'station_day', REF_TABLES['station_day'])
-        index_reference(db)
-        counts = {t: db.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('station', 'station_alias', 'day', 'station_day')}
+        counts, unplaced = rebuild(db)
     print(counts)
     if unplaced:
         print('no coordinates for:', ', '.join(unplaced))

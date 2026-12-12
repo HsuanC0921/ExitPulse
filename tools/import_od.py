@@ -3,6 +3,7 @@
 Usage: python tools/import_od.py 2019-09 2026-09
 Weekday means Monday–Friday, not the government holiday calendar.
 """
+from contextlib import nullcontext
 import calendar
 import csv
 import hashlib
@@ -112,7 +113,7 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def build(month):
+def build(month, *, staging_db=None):
     from import_daily import load_daily
 
     schema = month_schema(month)
@@ -185,9 +186,10 @@ def build(month):
         raise ValueError(f'{month}: missing morning entry hours')
     if sum(sums.values()) != total:
         raise ValueError(f'{month}: aggregate total mismatch')
-    with database() as db:
-        init_catalog(db)
-    with database() as db:
+    # 月排程由呼叫者負責整筆交易。手動建庫保留既有的逐月提交方式。
+    with (database() if staging_db is None else nullcontext(staging_db)) as db:
+        if staging_db is None:
+            init_catalog(db)
         write_schema(db, schema)
         for table in ('metadata', 'flows'):
             create_table(db, table, MONTH_TABLES[table])
@@ -205,7 +207,8 @@ def build(month):
         for table in ('metadata', 'flows'):
             finish_table(db, table, MONTH_TABLES[table])
         load_daily(db, month, sources, total)
-        publish_month(db, month)
+        if staging_db is None:
+            publish_month(db, month)
     print(f'{month}: {count:,} rows, {total:,} trips, {len(stations)} stations, {len(sums):,} aggregates', flush=True)
 
 

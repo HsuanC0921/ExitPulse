@@ -14,6 +14,62 @@ import update_monthly as monthly
 
 
 class Recovery(unittest.TestCase):
+    @unittest.skipUnless(os.getenv('EXITPULSE_DISPOSABLE_DATABASE_URL'), 'requires empty disposable PostgreSQL')
+    def test_month_visibility_and_recovery(self):
+        pg = monthly.od_postgres
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            stack.enter_context(patch.dict(os.environ, {
+                'EXITPULSE_DATABASE_URL': os.environ['EXITPULSE_DISPOSABLE_DATABASE_URL'],
+                'EXITPULSE_DEFAULT_JSON': str(root / 'default.json'),
+            }))
+            with pg.database() as db:
+                self.assertFalse(db.execute("SELECT EXISTS (SELECT FROM pg_namespace WHERE nspname LIKE 'exitpulse%')").fetchone()[0])
+                pg.init_catalog(db)
+
+            def source(month):
+                path = root / f'{month}.csv'
+                path.write_text('日期,時段,進站,出站,人次\n' + ''.join(
+                    f'{month}-{day:02},{hour},台北車站,西門,10\n'
+                    for day in range(1, 31) for hour in (7, 8, 9)), encoding='utf-8')
+                return [(path, False)]
+
+            stack.enter_context(patch.object(monthly.import_od, 'month_sources', side_effect=source))
+            stack.enter_context(patch.object(monthly.import_od, 'CACHE', root))
+            stack.enter_context(patch.object(monthly, 'ROOT', root))
+            stack.enter_context(patch.object(monthly, 'check_holiday_file'))
+            stack.enter_context(patch.object(monthly, 'notify'))
+            stack.enter_context(patch.object(sys, 'argv', ['update_monthly.py']))
+            stack.enter_context(patch.object(monthly.import_od, 'fetch_index', return_value=[{'month': '2026-11'}]))
+            monthly.import_od.build('2026-09')
+            with pg.database() as db:
+                monthly.build_ref.rebuild(db)
+
+            def check_state(expected):
+                with pg.database() as reader:
+                    self.assertEqual(pg.months(reader), expected)
+                    rows = reader.execute('SELECT DISTINCT month FROM exitpulse_ref.station_month ORDER BY month')
+                    self.assertEqual([r[0] for r in rows], expected)
+
+            backup = monthly.backup_catalog_and_ref
+
+            def before_publish():
+                check_state(['2026-09'])
+                backup()
+
+            stack.enter_context(patch.object(monthly, 'backup_catalog_and_ref', side_effect=before_publish))
+            with patch.object(monthly, 'run_step', side_effect=RuntimeError('smoke failed')) as smoke:
+                with self.assertRaises(SystemExit) as error:
+                    monthly.main()
+                self.assertEqual(error.exception.code, 1)
+                smoke.assert_called_once()
+            check_state(['2026-09'])
+            with patch.object(monthly, 'run_step', return_value=subprocess.CompletedProcess([], 0, stdout='{}')):
+                monthly.main()
+            check_state(['2026-09', '2026-11'])
+            self.assertEqual((root / 'default.json').read_text(), '{}')
+            self.assertEqual(len(list((root / 'data/backups').glob('*.sql'))), 2)
+
     def test_month_failure_keeps_last_static_file_and_catalog(self):
         for failure in ('backup', 'smoke', 'generate', 'replace', None):
             with self.subTest(failure=failure), TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -29,7 +85,11 @@ class Recovery(unittest.TestCase):
                 stack.enter_context(patch.object(monthly, 'backup_catalog_and_ref',
                                                  side_effect=OSError() if failure == 'backup' else None))
                 db = MagicMock()
-                db.months.return_value = catalog.copy()
+                db.month_exists.side_effect = lambda _, month: month in catalog
+                stack.enter_context(patch.object(monthly.import_od, 'build'))
+                stack.enter_context(patch.object(monthly.verify_od, 'verify_month'))
+                stack.enter_context(patch.object(monthly.build_ref, 'rebuild', return_value=({}, [])))
+                db.months.side_effect = lambda _: catalog.copy()
                 db.publish_month.side_effect = lambda _, month: catalog.append(month)
                 stack.enter_context(patch.object(monthly, 'od_postgres', db))
                 stack.enter_context(patch.object(monthly.rollback_month, 'rollback',
@@ -117,9 +177,15 @@ class Deploy(unittest.TestCase):
                                         env=env | {'SSH_ORIGINAL_COMMAND': request})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(current.resolve(), old)
+            # 遠端已重新發布 v1.0.1，部署目錄仍留著舊標籤。
+            upstream = root / 'upstream.git'
+            git('clone', '--bare', '.', str(upstream))
+            git('remote', 'set-url', 'origin', str(upstream))
+            git('tag', '-f', 'v1.0.1', old_sha)
             (web / 'main-BBBBBBBB.js').write_text('new')
             subprocess.run(['bash', script, 'upgrade'], cwd=root, check=True,
                            env=env | {'SSH_ORIGINAL_COMMAND': f'release v1.0.1 {sha}'})
+            self.assertEqual(git('rev-parse', 'v1.0.1^{commit}'), sha)
             self.assertEqual((current / 'main-AAAAAAAA.js').read_text(), 'old')
             self.assertEqual((current / 'od/default.json').read_text(), 'live')
             (web / 'main-BBBBBBBB.js').rename(web / 'main-CCCCCCCC.js')

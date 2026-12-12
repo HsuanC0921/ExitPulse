@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import od_postgres
 
 
-def rollback(month: str, drop_schema: bool = False) -> bool:
+def rollback(month: str, drop_schema: bool = False, *, rebuild_reference=False) -> bool:
     try:
         schema = od_postgres.month_schema(month)
     except ValueError:
@@ -20,6 +20,9 @@ def rollback(month: str, drop_schema: bool = False) -> bool:
             print(f'目錄表中沒有 {month}，無需回滾。')
             return False
         db.execute(f'DELETE FROM {od_postgres.CATALOG} WHERE month = %s', (month,))
+        if rebuild_reference:
+            from build_ref import rebuild
+            rebuild(db)
         if drop_schema:
             db.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
         db.commit()

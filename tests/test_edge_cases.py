@@ -182,6 +182,10 @@ class UpdateGuards(unittest.TestCase):
                 patch.object(update_monthly.od_postgres, 'database', return_value=db), \
                 patch.object(update_monthly.od_postgres, 'months', return_value=['2026-08']), \
                 patch.object(update_monthly.import_od, 'fetch_index', return_value=[{'month': '2026-09'}]), \
+                patch.object(update_monthly.od_postgres, 'month_exists', return_value=False), \
+                patch.object(update_monthly.import_od, 'build', side_effect=lambda month, staging_db: events.append('stage')), \
+                patch.object(update_monthly.verify_od, 'verify_month', side_effect=lambda *_: step('verify', ['tools/verify_od.py'])), \
+                patch.object(update_monthly.build_ref, 'rebuild', return_value=({}, ['新站'] if 'no coordinates' in build_ref_output else [])), \
                 patch.object(update_monthly, 'run_step', side_effect=step), \
                 patch.object(update_monthly, 'check_volume_sanity'), \
                 patch.object(update_monthly, 'backup_catalog_and_ref'), \
@@ -224,7 +228,7 @@ class UpdateGuards(unittest.TestCase):
         code, publish, notices, _, rollback = self.run_update('', failed_step='tools/smoke.py')
         self.assertEqual(code, 1)
         publish.assert_called_once()
-        rollback.assert_called_once_with('2026-09', drop_schema=False)
+        rollback.assert_called_once_with('2026-09', drop_schema=False, rebuild_reference=True)
         self.assertTrue(notices[-1][1])
 
 

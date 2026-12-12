@@ -208,7 +208,7 @@
       @if (mode() === 'station' && stationRoleTag(); as role) {
         <div class="role-basis">
           <p><b>這站像{{ role.role }}站</b>（從人次推論，不是官方分類）</p>
-          <ul>@for (r of role.reasons; track r) { <li>{{ r }}</li> }</ul>
+          <ul>@for (r of role.reasons; track $index) { <li>{{ r }}</li> }</ul>
         </div>
       }
       @if (mode() === 'station' && stationMetrics(); as sm) {

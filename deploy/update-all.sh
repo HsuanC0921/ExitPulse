@@ -73,8 +73,8 @@ sync_release() {
   fi
   tag="${BASH_REMATCH[1]}"
   sha="${BASH_REMATCH[2]}"
-  git fetch origin refs/heads/main:refs/remotes/origin/main "refs/tags/$tag:refs/tags/$tag"
-  if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$sha" ||
+  git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main "+refs/tags/$tag:refs/exitpulse/release-candidate"
+  if [[ "$(git rev-parse "refs/exitpulse/release-candidate^{commit}")" != "$sha" ||
         "$(git rev-parse origin/main)" != "$sha" ||
         "$(git branch --show-current)" != main || -n "$(git status --porcelain --untracked-files=no)" ]]; then
     echo "部署提交、分支或工作樹不符，停止升級。" >&2
@@ -82,6 +82,7 @@ sync_release() {
   fi
   git merge --ff-only "$sha"
   test "$(git rev-parse HEAD)" = "$sha"
+  git update-ref "refs/tags/$tag" "$(git rev-parse refs/exitpulse/release-candidate)"
 }
 
 build_and_publish_web() {

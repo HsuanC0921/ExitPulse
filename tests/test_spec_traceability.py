@@ -25,9 +25,17 @@ class SpecTraceability(unittest.TestCase):
             recorded[scenario] += 1
             self.assertTrue(result, scenario)
             for column in (source, proof):
-                paths = re.findall(r'\]\(([^)]+)\)', column)
+                paths = re.findall(r'\[([^\]]+)\]\(([^)]+)\)', column)
                 self.assertTrue(paths, scenario)
-                for link in paths:
+                for label, link in paths:
                     if not link.startswith('https://'):
-                        self.assertTrue((document.parent / link.split('#')[0]).is_file(), link)
+                        name, _, number = link.partition('#L')
+                        path = document.parent / name.split('#')[0]
+                        self.assertTrue(path.is_file(), link)
+                        if number:
+                            lines = path.read_text(encoding='utf-8').splitlines()
+                            self.assertTrue(1 <= int(number) <= len(lines), link)
+                            symbol = label.strip('`')
+                            if re.fullmatch(r'[A-Za-z_]\w*|PASS \d+', symbol):
+                                self.assertIn(symbol, lines[int(number) - 1], link)
         self.assertEqual(expected, recorded, f'未記錄 {expected - recorded}，多餘 {recorded - expected}')

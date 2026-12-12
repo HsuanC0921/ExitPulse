@@ -10,7 +10,7 @@
 
 **[線上體驗](https://exitpulse.150-230-109-154.sslip.io)** · [三種檢視](#三種檢視與操作) · [快速開始](#快速開始) · [系統架構](#系統架構) · [AI 開發與驗證](#我如何用-ai-開發並驗證) · [資安現況](#資安現況) · [文件導覽](docs/README.md)
 
-![2.0.0 版 16:9 桌機淺色：2022-09 與 2026-09 平日早尖峰的兩站變化排行、右上工具列與流向弧線](docs/images/live-pairs-16x9.png)
+![2.0.1 版桌機淺色模式（16:9）：左側比較 2022-09 與 2026-09 平日早尖峰的兩站旅次變化，右側地圖以箭頭標示旅次方向](docs/images/live-pairs-16x9.png)
 
 ## 為什麼做 ExitPulse
 
@@ -173,7 +173,7 @@ flowchart LR
 - **先寫規格再實作**：行為基準、差異規格與驗收情境見 [OpenSpec](openspec/README.md)，產品目標與需求編號見 [PRODUCT.md](PRODUCT.md)，介面細節見 [DESIGN.md](DESIGN.md)。
 - **小步提交與人工授權**：40 個以上 Conventional Commits 小步提交，推送、部署與刪除資料均須我明確授權。
 - **跨工作階段接力靠文件**：[docs/PROGRESS.md](docs/PROGRESS.md) 記已驗證改動，[docs/NEXT.md](docs/NEXT.md) 收待辦，[docs/DECISIONS.md](docs/DECISIONS.md) 留取捨理由。
-- **改動後跑測試**。後端用 `python -m unittest discover -s tests`，前端用 `npm --prefix apps/web test` 與 `test:e2e` 做 smoke test。一次未連資料庫的後端紀錄為 106 項通過、31 項略過。改用 FastAPI 時，也以舊 API 的 27 組回應逐位元比對。
+- **改動後跑測試**。後端執行 `python -m unittest discover -s tests`，前端執行 `npm --prefix apps/web test` 和 `npm --prefix apps/web run test:e2e`。2.0.1 的後端與部署測試共 128 項，126 項在 Windows 通過，另 2 項分別在 Linux 與獨立 PostgreSQL 測試庫通過。改用 FastAPI 時，也以舊 API 的 27 組回應逐位元比對。
 - **不信任 AI 的自我報告**：資安審查以 gitleaks、trivy、hadolint、bandit、semgrep、pip-audit 與本機 OWASP ZAP 實際掃描，每一筆告警皆回到程式碼逐條判讀真問題與誤報。
 - **驗收範圍**：這是單人專案，暫不執行實機、螢幕閱讀器與真人使用性測試。正式環境已驗證 `exitpulse_api` 唯讀角色及寫入拒絕。
 
@@ -181,7 +181,7 @@ flowchart LR
 
 ExitPulse 是沒有帳號登入的公開唯讀服務。2026-11-24 完成一輪完整審查與 10 項弱掃，已落實 SQL 全參數化、入口輸入驗證、單一來源 IP 速率限制（僅在直連對端屬內網反向代理時採信 `X-Forwarded-For`）、API 非 root 容器並移除 Linux capability、正式環境改用 `exitpulse_api` 唯讀資料庫角色、嚴格 `script-src 'self'` CSP、`requirements.lock` SHA-256 雜湊鎖定與固定 commit SHA 的 GitHub Actions。
 
-**尚未處理完的項目**（如實公開）：
+**已知安全限制**
 - CSP 的 `style-src` 仍保留 `'unsafe-inline'`（本機 OWASP ZAP 列為 Medium，Angular 與 MapLibre 行內樣式所需的已知取捨，尚未改用 nonce）。
 - API 容器尚未啟用唯讀檔案系統，容器基底映像尚未固定 `@sha256`。
 - `systemd` 單元檔加固與 Photon 查詢隱私說明待補。

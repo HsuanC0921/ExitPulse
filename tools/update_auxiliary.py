@@ -169,7 +169,8 @@ def main():
             failures.append('捷運路網圖資')
     if failures:
         send_alert('ExitPulse 輔助資料更新失敗', '未更新：' + '、'.join(failures))
+    return int(bool(failures))
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
