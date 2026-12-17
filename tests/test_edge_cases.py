@@ -122,6 +122,26 @@ class PlaceBoundaries(unittest.TestCase):
         self.assertEqual(names('火星'), [])
         self.assertLessEqual(len(names('大')), 5)
 
+    def test_reuses_and_closes_http_client(self):
+        async def run():
+            search = places.PlaceSearch()
+            with photon(features=[point('台北101')]):
+                first = await search.find('101')
+                client = search._client
+                self.assertIsNotNone(client)
+                second = await search.find('101')
+                self.assertEqual(first, second)
+                self.assertIs(search._client, client)
+                await search.close()
+                self.assertIsNone(search._client)
+        asyncio.run(run())
+
+    def test_empty_photon_result_falls_back_to_local_stations_in_route(self):
+        import main
+        with photon(features=[]), patch.object(main, 'places', places.PlaceSearch()):
+            result = asyncio.run(main.map_places('台北車站'))
+        self.assertEqual(result[0]['name'], '台北車站')
+
 
 class FakeDb:
     def __init__(self):

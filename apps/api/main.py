@@ -30,10 +30,11 @@ DAY_TYPES = ('weekday', 'workday', 'weekend', 'all')
 Name = Annotated[str, AfterValidator(str.strip)]
 
 
-# 關閉時一併結束分析行程
+# 關閉時一併結束分析行程與地點搜尋連線池
 @asynccontextmanager
 async def lifespan(_):
     yield
+    await places.close()
     runner.close()
 
 
@@ -231,7 +232,7 @@ async def map_places(q: str):
     if not 2 <= len(q.strip()) <= 80:
         return bad('請輸入地名或地點名稱。')
     try:
-        return await places.find(q)
+        return await places.find(q) or local_matches(q)
     except TooMany:
         return Response(status_code=429)
     except UpstreamLimited:

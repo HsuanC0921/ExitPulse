@@ -26,6 +26,8 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      - name: Align npm with packageManager
+        run: npm install -g npm@11.20.0
       - name: Build
         working-directory: apps/web
         run: |

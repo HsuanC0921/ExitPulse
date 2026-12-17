@@ -1210,7 +1210,13 @@ export class Radar implements OnDestroy {
         if (spec.url == null) {
           style = nlscStyle(this.theme() === 'dark');
         } else {
-          const response = await fetch(spec.url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(9000)]) });
+          const styleTimeout = setTimeout(() => controller.abort(), 9000);
+          let response: Response;
+          try {
+            response = await fetch(spec.url, { signal: controller.signal });
+          } finally {
+            clearTimeout(styleTimeout);
+          }
           if (!response.ok) throw new Error(`Basemap style HTTP ${response.status}`);
           style = await response.json();
           if (!style.sources?.[spec.sourceId]) throw new Error('Basemap style has no vector source');

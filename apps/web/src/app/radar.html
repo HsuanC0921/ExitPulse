@@ -74,7 +74,7 @@
           <button type="submit" [disabled]="placeBusy() || placeQuery().trim().length < 2">搜尋</button>
         </form>
         <button type="button" class="place-locate" [disabled]="geoBusy()" (click)="locateMe()">使用我的位置</button>
-        <p class="place-tip">可輸入店名、公園、學校或直接點地圖空白處。</p>
+        <p class="place-tip">可輸入店名、公園、學校或直接點地圖空白處。查詢字詞會送往 Photon（OpenStreetMap）比對，請勿輸入個人敏感資訊。</p>
         @if (placeMessage() || placeBusy()) { <p class="status" role="status">{{ placeBusy() ? '搜尋中…' : placeMessage() }}</p> }
         @if (nearestPlace(); as match) {
           <div class="nearest" role="status">

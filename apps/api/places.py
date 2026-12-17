@@ -78,6 +78,17 @@ class PlaceSearch:
         self.cache = {}
         self.next_free = 0.0
         self.waiting = 0
+        self._client: httpx.AsyncClient | None = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None:
+            self._client = httpx.AsyncClient(timeout=7, headers={'User-Agent': 'ExitPulse/1.0'})
+        return self._client
+
+    async def close(self):
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
 
     async def _take_slot(self):
         """每秒最多一個請求，後面最多排 MAX_WAITING 個。"""
@@ -101,12 +112,12 @@ class PlaceSearch:
             return hit[0]
         await self._take_slot()
         params = {'q': query.replace('台北', '臺北'), 'bbox': ','.join(map(str, BOUNDS)), 'limit': 6}
-        async with httpx.AsyncClient(timeout=7, headers={'User-Agent': 'ExitPulse/1.0'}) as client:
-            response = await client.get(ENDPOINT, params=params)
-            if response.status_code == 429:
-                raise UpstreamLimited
-            response.raise_for_status()
-            features = response.json()['features']
+        client = self._get_client()
+        response = await client.get(ENDPOINT, params=params)
+        if response.status_code == 429:
+            raise UpstreamLimited
+        response.raise_for_status()
+        features = response.json()['features']
         matches = []
         for feature in features:
             geometry = feature['geometry']

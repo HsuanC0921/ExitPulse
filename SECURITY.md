@@ -18,7 +18,7 @@ ExitPulse 是公開唯讀服務，無須登入。2026-11-24 審查涵蓋 API、�
 ### 容器、密鑰與供應鏈
 - **最小權限容器與網路隔離**：API 以非 root 的 `app` 身分（數字 UID）執行，檔案系統唯讀（僅掛載 `/tmp`）、移除所有 Linux capability、禁止提權並設定 `pids_limit` 與 `mem_limit`。Caddy 檔案系統唯讀且限資源。資料庫不對外開埠，網頁容器僅綁定 `127.0.0.1`。
 - **密鑰管理**：`.env` 與 `data/` 不進版本庫，`deploy/install.sh` 以 `openssl rand` 產生密碼並將 `.env` 權限設為 `600`。整份 git 歷史經掃描確認沒有金鑰、私鑰或 token，只有本機開發用的預設密碼（見待改善項目）。
-- **CI 與相依套件鎖定**：GitHub Actions 外部元件一律固定到 commit SHA，`requirements.lock` 記錄通過 `pip-audit` 檢查的版本與 PyPI 官方 SHA-256 雜湊，Docker 建置與 CI 皆以 `--require-hashes --no-deps` 嚴格驗證安裝。資料匯入工具與告警 webhook 只接受 `https`。
+- **CI 與相依套件鎖定**：GitHub Actions 外部元件一律固定到 commit SHA，`deploy/Dockerfile.api` 與 `deploy/docker-compose.prod.yml` 的基底映像固定到 `@sha256` 摘要，`requirements.lock` 記錄通過 `pip-audit` 檢查的版本與 PyPI 官方 SHA-256 雜湊，Docker 建置與 CI 皆以 `--require-hashes --no-deps` 嚴格驗證安裝。資料匯入工具與告警 webhook 只接受 `https`。
 
 ## 弱點掃描紀錄（2026-11-24，2026-12-17 複查補強）
 
@@ -53,10 +53,8 @@ docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d api
 ## 待改善項目
 
 - CSP 的 `style-src` 仍含 `'unsafe-inline'`（ZAP Medium），要改成 nonce 需先處理 Angular 與 MapLibre 的行內樣式。
-- 容器基底映像用浮動標籤，尚未固定到 `@sha256` 摘要。
 - `systemd` 單元檔還沒有加固設定（`NoNewPrivileges`、`ProtectSystem` 等），需要先確認不會影響 `sudo` 與 Docker。
 - git 歷史裡有本機開發用的預設連線字串，只綁 `127.0.0.1`，風險低，但不會改寫歷史。
-- 地點搜尋會把使用者輸入的文字送到 `photon.komoot.io`，隱私說明還沒補上。
 
 ## 弱點回報
 
