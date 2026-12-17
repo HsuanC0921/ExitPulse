@@ -16,26 +16,53 @@ BURST = float(os.environ.get('EXITPULSE_RATE_BURST', 80))
 MAX_CLIENTS, IDLE_SECONDS, LOG_EVERY = 10_000, 600, 60
 
 
+_PROXY_NETWORKS = (
+    ipaddress.ip_network('10.0.0.0/8'),
+    ipaddress.ip_network('172.16.0.0/12'),
+    ipaddress.ip_network('192.168.0.0/16'),
+    ipaddress.ip_network('127.0.0.0/8'),
+    ipaddress.ip_network('::1/128'),
+    ipaddress.ip_network('fc00::/7'),
+    ipaddress.ip_network('fe80::/10'),
+)
+
+
+def _is_proxy_ip(addr) -> bool:
+    return any(addr in net for net in _PROXY_NETWORKS)
+
+
 def client_ip(scope):
-    """直連的對端是內網（反向代理）時才採用 X-Forwarded-For 的第一個位址，否則一律用對端本身，避免被偽造。"""
+    """直連的對端是內網（反向代理）時，從右往左取第一個非內網 X-Forwarded-For 位址，避免客戶端偽造開頭繞過限流。"""
     peer = (scope.get('client') or ('', 0))[0]
     try:
-        trusted = ipaddress.ip_address(peer).is_private
+        trusted = _is_proxy_ip(ipaddress.ip_address(peer))
     except ValueError:
         trusted = False
     if trusted:
         for name, value in scope['headers']:
             if name == b'x-forwarded-for':
-                try:
-                    return str(ipaddress.ip_address(value.decode('latin-1').split(',')[0].strip()))
-                except ValueError:
-                    break
+                parsed = []
+                for raw in value.decode('latin-1').split(','):
+                    part = raw.strip()
+                    if not part:
+                        continue
+                    try:
+                        parsed.append(ipaddress.ip_address(part))
+                    except ValueError:
+                        return peer
+                for addr in reversed(parsed):
+                    if not _is_proxy_ip(addr):
+                        return str(addr)
+                if parsed:
+                    return str(parsed[0])
+                break
     return peer
 
 
 class RateLimit:
-    def __init__(self, app, per_minute=PER_MINUTE, burst=BURST, clock=time.monotonic):
+    def __init__(self, app, per_minute=PER_MINUTE, burst=BURST, clock=time.monotonic, max_clients=MAX_CLIENTS):
         self.app, self.rate, self.burst, self.clock = app, per_minute / 60, burst, clock
+        self.max_clients = max_clients
         self.buckets, self.logged = {}, {}
 
     def take(self, ip):
@@ -43,9 +70,11 @@ class RateLimit:
         now = self.clock()
         tokens, stamp = self.buckets.get(ip, (self.burst, now))
         tokens = min(self.burst, tokens + (now - stamp) * self.rate)
-        if len(self.buckets) >= MAX_CLIENTS and ip not in self.buckets:
+        if len(self.buckets) >= self.max_clients and ip not in self.buckets:
             self.buckets = {k: v for k, v in self.buckets.items() if now - v[1] < IDLE_SECONDS}
             self.logged = {k: v for k, v in self.logged.items() if now - v < LOG_EVERY}
+            while len(self.buckets) >= self.max_clients:
+                self.buckets.pop(next(iter(self.buckets)))
         if tokens < 1:
             self.buckets[ip] = (tokens, now)
             return (1 - tokens) / self.rate

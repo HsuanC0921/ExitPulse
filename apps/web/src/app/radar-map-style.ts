@@ -75,6 +75,16 @@ export const MAP_CONTEXT_FALLBACKS: readonly (Record<string, unknown> | undefine
   { powerPreference: 'low-power', antialias: false, failIfMajorPerformanceCaveat: false },
 ];
 
+export type MapFailureKind = 'webgl2-disabled' | 'webgl2-unsupported' | 'worker-blocked' | 'offline' | 'network';
+
+export interface MapFailureGuide {
+  kind: MapFailureKind;
+  title: string;
+  detail: string;
+  tips: readonly string[];
+  clientIssue: boolean;
+}
+
 export function isWebglInitError(error: unknown): boolean {
   if (!error) return false;
   const name = typeof error === 'object' && 'name' in error ? String((error as { name?: unknown }).name) : '';
@@ -83,6 +93,79 @@ export function isWebglInitError(error: unknown): boolean {
     ? String((error as { message?: unknown }).message)
     : String(error);
   return /webgl|gpuinitialization|egl_no_config|exhausted gl driver/i.test(message);
+}
+
+export function isWorkerInitError(error: unknown): boolean {
+  if (!error) return false;
+  const message = typeof error === 'object' && 'message' in error
+    ? String((error as { message?: unknown }).message)
+    : String(error);
+  return /worker|importscripts|blob:/i.test(message);
+}
+
+export function diagnoseMapFailure(
+  error?: unknown,
+  env?: { hasWebgl2?: boolean; hasWorker?: boolean; online?: boolean },
+): MapFailureGuide {
+  const hasWorker = env?.hasWorker ?? (typeof Worker !== 'undefined');
+  const hasWebgl2 = env?.hasWebgl2 ?? (typeof WebGL2RenderingContext !== 'undefined');
+  const online = env?.online ?? (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
+  if (!hasWorker || isWorkerInitError(error)) {
+    return {
+      kind: 'worker-blocked',
+      title: '瀏覽器封鎖了背景運算（Web Worker）',
+      detail: '互動地圖需要 Web Worker 解析向量圖磚，這通常是瀏覽器外掛或隱私設定擋下背景腳本，並非網站故障。左側查詢與圖表仍可正常使用。',
+      tips: [
+        '暫時關閉封鎖腳本或 Worker 的瀏覽器外掛後重新整理',
+        '改用標準分頁或其他瀏覽器（Chrome、Edge、Safari）開啟',
+      ],
+      clientIssue: true,
+    };
+  }
+  if (!hasWebgl2) {
+    return {
+      kind: 'webgl2-unsupported',
+      title: '此瀏覽器不支援 WebGL2 互動地圖',
+      detail: '互動地圖需要 WebGL2 才能繪製，目前瀏覽器版本未提供這項能力，並非網站故障。左側查詢與圖表仍可正常使用。',
+      tips: [
+        '更新目前瀏覽器至最新版本',
+        '或改用 Chrome、Edge、Firefox、Safari 開啟',
+      ],
+      clientIssue: true,
+    };
+  }
+  if (isWebglInitError(error)) {
+    return {
+      kind: 'webgl2-disabled',
+      title: '瀏覽器目前無法啟動 WebGL2 圖形加速',
+      detail: '這通常是瀏覽器 GPU 程序異常、硬體加速被停用，或顯卡驅動重置所致，並非網站故障。左側的兩站比較、單站往來與全線人次仍可正常查詢。',
+      tips: [
+        '完全關閉所有瀏覽器視窗後重新開啟（重啟 GPU 程序）',
+        '在瀏覽器設定確認已開啟「硬體加速」，且未停用 WebGL',
+        '檢查隱私／防指紋外掛是否封鎖 WebGL，或改用其他瀏覽器開啟',
+      ],
+      clientIssue: true,
+    };
+  }
+  if (!online) {
+    return {
+      kind: 'offline',
+      title: '目前裝置處於離線狀態',
+      detail: '無法連線取得外部底圖圖磚，網路恢復後會自動重新載入。',
+      tips: [
+        '確認裝置已連上網路後點擊下方「重試底圖」',
+      ],
+      clientIssue: true,
+    };
+  }
+  return {
+    kind: 'network',
+    title: '底圖暫時無法載入，會自動重試',
+    detail: '可能是網路防火牆、廣告阻擋外掛擋掉外部圖磚（OpenFreeMap／國土測繪中心），或圖磚伺服器短暫異常。可於右上「圖層」切換其他底圖。',
+    tips: [],
+    clientIssue: false,
+  };
 }
 export const LOW_PITCH = 72;
 export const STREET_ZOOM = 15.4;

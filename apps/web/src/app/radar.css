@@ -97,6 +97,13 @@ app-root[data-theme='dark'] {
 /* 底圖還沒載完時蓋住地圖，顏色與底圖陸地色一致，載完後淡出，不讓人看到空白或拼貼中的畫面 */
 .map-veil { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 20px); z-index: 2; translate: -50% 0; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--sp-2); width: max-content; max-width: calc(100% - 24px); padding: 8px 12px; border-radius: var(--r-m); background: var(--panel); color: var(--ink-2); box-shadow: var(--shadow); pointer-events: none; }
 .map-veil.failed { pointer-events: auto; }
+.map-veil.diagnostic { bottom: auto; top: 50%; translate: -50% -50%; width: min(440px, calc(100% - 32px)); padding: 20px 22px; border-radius: var(--r-l); box-shadow: var(--shadow-lg); text-align: left; }
+.map-diagnostic { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
+.map-diagnostic-title { color: var(--ink); font-size: var(--fs-m); font-weight: var(--weight-emphasis); line-height: var(--lh-ui); }
+.map-diagnostic-detail { color: var(--ink-2); font-size: var(--fs-s); font-weight: var(--weight-body); line-height: var(--lh-body); }
+.map-diagnostic-tips { margin: 2px 0 6px; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-xs); line-height: var(--lh-body); }
+.map-diagnostic-tips li + li { margin-top: 4px; }
+.map-diagnostic button { align-self: flex-start; }
 .map-veil p { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-s); font-weight: var(--weight-action); }
 .map-veil button { min-height: var(--target-touch); padding: 8px 18px; border: 0; border-radius: var(--shape-action); background: var(--ink); color: var(--panel); font-weight: var(--weight-action); }
 .pulse-dot { width: 10px; height: 10px; border-radius: var(--r-pill); background: var(--ink); animation: veil-pulse 1.1s ease-in-out infinite; }

@@ -32,14 +32,25 @@
   }
   <ng-template #mapStatus>
     @if (basemap() !== 'ready') {
-      <div class="map-veil" [class.failed]="basemap() === 'failed'" [attr.role]="basemap() === 'failed' ? 'alert' : 'status'">
+      <div class="map-veil" [class.failed]="basemap() === 'failed'" [class.diagnostic]="basemap() === 'failed' && basemapGuide().clientIssue" [attr.role]="basemap() === 'failed' ? 'alert' : 'status'">
         @if (basemap() === 'failed') {
-          @if (basemapError() === 'webgl') {
-            <p>瀏覽器無法啟動 WebGL2 底圖，請重啟瀏覽器或開啟硬體加速（左側查詢仍可使用）</p>
+          @if (basemapGuide().clientIssue) {
+            <div class="map-diagnostic">
+              <p class="map-diagnostic-title">{{ basemapGuide().title }}</p>
+              <p class="map-diagnostic-detail">{{ basemapGuide().detail }}</p>
+              @if (basemapGuide().tips.length) {
+                <ul class="map-diagnostic-tips">
+                  @for (tip of basemapGuide().tips; track tip) {
+                    <li>{{ tip }}</li>
+                  }
+                </ul>
+              }
+              <button type="button" (click)="retryBasemap()">重試底圖</button>
+            </div>
           } @else {
-            <p>底圖暫時無法載入，會自動重試</p>
+            <p>{{ basemapGuide().title }}</p>
+            <button type="button" (click)="retryBasemap()">重試底圖</button>
           }
-          <button type="button" (click)="retryBasemap()">重試底圖</button>
         } @else { <p><i class="pulse-dot" aria-hidden="true"></i>正在載入底圖…</p> }
       </div>
     } @else if (basemapBusy()) { <p class="map-busy" role="status">底圖載入中…</p> }

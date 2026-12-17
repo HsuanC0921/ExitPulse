@@ -94,4 +94,4 @@ jobs:
           node-version: '22'
       - name: npm dependency audit
         working-directory: apps/web
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --audit-level=high

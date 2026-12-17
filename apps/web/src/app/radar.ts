@@ -27,9 +27,9 @@ import {
   BANDS, BASEMAP_STYLES, DARK_MAP, EMPTY, FLAT_FLOW_LAYERS, FLOW, LIGHT_MAP, LINES, LOCAL_MAP, LOW_PITCH, MAP_CONTEXT_FALLBACKS, MIN_TOWER_PITCH, NB,
   NIGHT_STATION, OVERVIEW_PAIRS, PAGE, PHONE_STREET_PITCH, PHONE_STREET_ZOOM, PHONE_TOWER_PITCH, STREET_ZOOM,
   TOWER_PITCH, TRAVERSE_MS, TYPES, WEBGL_RESTORE_TIMEOUT, arcGeometry, buildingExtrusionColor, buildingLodFilter,
-  dotColor, dotFill, isBasemapStyleId, isWebglInitError, lineRingElement, mapLightConfig,
+  diagnoseMapFailure, dotColor, dotFill, isBasemapStyleId, isWebglInitError, lineRingElement, mapLightConfig,
   networkDotColor, nlscRasterPaint, nlscStyle, roadColor, shadedPaint, store, stored, type BasemapStyleId,
-  type MapColorProperty, type MapPaint, type Point,
+  type MapColorProperty, type MapFailureGuide, type MapPaint, type Point,
 } from './radar-map-style';
 import { FirstQuery, type FirstQueryPreset } from './first-query';
 import { resolveStationInput } from './station-match';
@@ -384,7 +384,7 @@ export class Radar implements OnDestroy {
   readonly mapMessage = signal('');
   /** 底圖狀態：loading 是第一次載入，ready 是載完，failed 是重試後仍有圖磚載不到。busy 是載完之後又在補圖磚。 */
   readonly basemap = signal<'loading' | 'ready' | 'failed'>('loading');
-  readonly basemapError = signal<'network' | 'webgl'>('network');
+  readonly basemapGuide = signal<MapFailureGuide>(diagnoseMapFailure(undefined, { hasWebgl2: true, hasWorker: true, online: true }));
   readonly basemapBusy = signal(false);
   readonly basemapStyle = signal<BasemapStyleId>(
     (() => { const saved = stored('exitpulse.basemap'); return isBasemapStyleId(saved) ? saved : 'positron'; })(),
@@ -1005,8 +1005,10 @@ export class Radar implements OnDestroy {
       this.layersReady = false;
       this.mapLighting = undefined;
       this.basemapBusy.set(false);
-      this.basemapError.set('network');
+      this.basemapGuide.set(diagnoseMapFailure(undefined, { hasWebgl2: true, hasWorker: true, online: true }));
       this.basemap.set('loading');
+      if (typeof Worker === 'undefined') throw new Error('Web Worker is not supported');
+      if (typeof WebGL2RenderingContext === 'undefined') throw Object.assign(new Error('WebGL2 is not supported'), { name: 'GPUInitializationError' });
       const on3d = this.tower3d();
       const baseOptions: maplibregl.MapOptions = {
         container, style: LOCAL_MAP,
@@ -1121,14 +1123,14 @@ export class Radar implements OnDestroy {
       map.on('mouseenter', flowLayers, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', flowLayers, () => { map.getCanvas().style.cursor = ''; });
     } catch (error) {
-      const webglFailed = isWebglInitError(error);
-      console.warn(webglFailed ? 'Unable to start the map renderer (WebGL2 unavailable)' : 'Unable to start the map renderer', error);
+      const guide = diagnoseMapFailure(error);
+      console.warn(`Unable to start the map renderer (${guide.kind})`, error);
       try { this.map?.remove(); } catch {}
       this.map = undefined;
-      this.basemapError.set(webglFailed ? 'webgl' : 'network');
+      this.basemapGuide.set(guide);
       this.basemap.set('failed');
       this.mountFailures += 1;
-      if (webglFailed || this.mountFailures >= 3) {
+      if (guide.clientIssue || this.mountFailures >= 3) {
         if (this.mapGuard !== undefined) { clearInterval(this.mapGuard); this.mapGuard = undefined; }
         this.remountNotBefore = Number.POSITIVE_INFINITY;
       } else {
@@ -1167,6 +1169,7 @@ export class Radar implements OnDestroy {
       retry = setTimeout(() => { retry = undefined; void recover(); }, Math.min(30000, 1000 * 2 ** Math.min(attempts, 5)));
     };
     const confirmFailure = () => {
+      this.basemapGuide.set(diagnoseMapFailure(undefined, { hasWebgl2: true, hasWorker: true }));
       this.basemap.set('failed');
       this.basemapBusy.set(false);
       schedule();

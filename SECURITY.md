@@ -11,18 +11,18 @@ ExitPulse 是公開唯讀服務，無須登入。2026-11-24 審查涵蓋 API、�
 - **正式環境關閉文件端點**：線上以 `EXITPULSE_DOCS=0` 關閉 `/docs` 與 `/openapi.json`，本機開發預設仍開啟。
 
 ### 流量與標頭防護
-- **單一來源 IP 速率限制**：預設每分鐘 240 次、瞬間 80 次，超量回 429 並附 `Retry-After`，同時寫入 `Rate limit exceeded` 警告日誌（同一 IP 每 60 秒最多記一筆）。只在直連對端屬內網反向代理時才採信 `X-Forwarded-For`，避免用戶端偽造。可透過 `EXITPULSE_RATE_PER_MINUTE` 與 `EXITPULSE_RATE_BURST` 調整，設 `0` 關閉。
+- **單一來源 IP 速率限制**：預設每分鐘 240 次、瞬間 80 次，超量回 429 並附 `Retry-After`，同時寫入 `Rate limit exceeded` 警告日誌（同一 IP 每 60 秒最多記一筆）。只在直連對端屬內網反向代理時才採信 `X-Forwarded-For`，並從右往左取第一個非內網代理 IP（避免客戶端偽造前置標頭繞過），桶表達上限時主動驅逐最舊紀錄避免記憶體膨脹。可透過 `EXITPULSE_RATE_PER_MINUTE` 與 `EXITPULSE_RATE_BURST` 調整，設 `0` 關閉。
 - **資源與查詢上限**：設有查詢逾時 30 秒、資料庫語句逾時、排隊滿載回 429 與快取上限，地點搜尋全域限速每秒 1 次。
 - **傳輸與安全標頭**：外層主機 Caddy 送出 HSTS 與 `X-Frame-Options: DENY`（範例見 [deploy/README.md](deploy/README.md)），容器內 Caddy 送出 `Permissions-Policy`、`nosniff` 與 `Referrer-Policy`。CSP 僅放行本站、`tiles.openfreemap.org` 與 `wmts.nlsc.gov.tw`，並設 `object-src 'none'`、`base-uri 'self'`、`form-action 'self'`、`frame-ancestors 'none'`，已用正式建置實際載入地圖驗證無違規。
 
 ### 容器、密鑰與供應鏈
-- **最小權限容器與網路隔離**：API 以非 root 的 `app` 身分（數字 UID）執行，移除所有 Linux capability 並禁止提權。Caddy 檔案系統唯讀。資料庫不對外開埠，網頁容器僅綁定 `127.0.0.1`。
+- **最小權限容器與網路隔離**：API 以非 root 的 `app` 身分（數字 UID）執行，檔案系統唯讀（僅掛載 `/tmp`）、移除所有 Linux capability、禁止提權並設定 `pids_limit` 與 `mem_limit`。Caddy 檔案系統唯讀且限資源。資料庫不對外開埠，網頁容器僅綁定 `127.0.0.1`。
 - **密鑰管理**：`.env` 與 `data/` 不進版本庫，`deploy/install.sh` 以 `openssl rand` 產生密碼並將 `.env` 權限設為 `600`。整份 git 歷史經掃描確認沒有金鑰、私鑰或 token，只有本機開發用的預設密碼（見待改善項目）。
 - **CI 與相依套件鎖定**：GitHub Actions 外部元件一律固定到 commit SHA，`requirements.lock` 記錄通過 `pip-audit` 檢查的版本與 PyPI 官方 SHA-256 雜湊，Docker 建置與 CI 皆以 `--require-hashes --no-deps` 嚴格驗證安裝。資料匯入工具與告警 webhook 只接受 `https`。
 
-## 弱點掃描紀錄（2026-11-24）
+## 弱點掃描紀錄（2026-11-24，2026-12-17 複查補強）
 
-2026-11-24 共執行 10 項掃描，每一筆告警都回到程式碼逐條確認是真問題還是誤報。相依套件（`npm audit`、`pip-audit`、`trivy`）與 shell 腳本均為 0 漏洞，僅餘 1 筆已知取捨（OWASP ZAP Medium：`style-src 'unsafe-inline'`）與人工確認過的誤報。
+2026-11-24 共執行 10 項掃描，2026-12-17 再次執行全量 `npm audit`、`ruff --select S` 與源碼複查，並修補開發相依漏洞（`vite`、`semver`、`css-what`）、`limiter.py` XFF 右向左解析與容量驅逐、`update_monthly.py`／`places.py` 協定驗證、以及 `api` 容器唯讀檔案系統與資源上限。CI 亦將 `npm audit` 擴大為涵蓋開發相依（`--audit-level=high`）。目前相依套件與 shell 腳本均為 0 漏洞，僅餘 1 筆已知取捨（OWASP ZAP Medium：`style-src 'unsafe-inline'`）與人工確認過的誤報。
 
 | 工具 | 檢查範圍 | 結果與處置 |
 | --- | --- | --- |
@@ -52,7 +52,6 @@ docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d api
 
 ## 待改善項目
 
-- API 容器還不是唯讀檔案系統，匯入工具要寫入掛載目錄，要先確認不會影響才能開。
 - CSP 的 `style-src` 仍含 `'unsafe-inline'`（ZAP Medium），要改成 nonce 需先處理 Angular 與 MapLibre 的行內樣式。
 - 容器基底映像用浮動標籤，尚未固定到 `@sha256` 摘要。
 - `systemd` 單元檔還沒有加固設定（`NoNewPrivileges`、`ProtectSystem` 等），需要先確認不會影響 `sudo` 與 Docker。

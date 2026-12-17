@@ -36,6 +36,9 @@ def notify(message: str, is_error: bool = False):
     hook = os.environ.get('EXITPULSE_WEBHOOK_URL', '').strip()
     if not hook:
         return
+    if not hook.startswith('https://'):
+        print('通知發送失敗：EXITPULSE_WEBHOOK_URL 必須使用 https://', file=sys.stderr)
+        return
     try:
         req = urllib.request.Request(
             hook,

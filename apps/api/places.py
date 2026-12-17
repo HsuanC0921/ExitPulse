@@ -9,7 +9,13 @@ from pathlib import Path
 import httpx
 
 BOUNDS = (120.65, 24.2, 122.45, 25.7)  # 經度下限、緯度下限、經度上限、緯度上限（雙北桃園一帶）
-ENDPOINT = os.environ.get('EXITPULSE_PLACES_ENDPOINT', 'https://photon.komoot.io/api/')
+def _valid_endpoint(url: str) -> str:
+    if url.startswith(('https://', 'http://127.0.0.1', 'http://localhost')):
+        return url
+    raise ValueError('EXITPULSE_PLACES_ENDPOINT must use https')
+
+
+ENDPOINT = _valid_endpoint(os.environ.get('EXITPULSE_PLACES_ENDPOINT', 'https://photon.komoot.io/api/'))
 TTL, CACHE_LIMIT, MAX_WAITING = 30 * 60, 128, 2
 STATIONS = Path(__file__).resolve().parents[2] / 'apps' / 'web' / 'public' / 'metro' / 'stations.geojson'
 

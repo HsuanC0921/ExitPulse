@@ -10,6 +10,7 @@ import {
   buildingLodFilter,
   dotColor,
   dotFill,
+  diagnoseMapFailure,
   isBasemapStyleId,
   isWebglInitError,
   mapLightConfig,
@@ -139,4 +140,11 @@ test('isWebglInitError classifies WebGL2/ANGLE failures and fallback attributes 
   assert.equal(MAP_CONTEXT_FALLBACKS[0], undefined);
   assert.equal(MAP_CONTEXT_FALLBACKS[1]?.['powerPreference'], 'default');
   assert.equal(MAP_CONTEXT_FALLBACKS[2]?.['powerPreference'], 'low-power');
+
+  assert.equal(diagnoseMapFailure(gpuErr, { hasWebgl2: true, hasWorker: true, online: true }).kind, 'webgl2-disabled');
+  assert.equal(diagnoseMapFailure(gpuErr, { hasWebgl2: false, hasWorker: true, online: true }).kind, 'webgl2-unsupported');
+  assert.equal(diagnoseMapFailure(null, { hasWebgl2: true, hasWorker: false, online: true }).kind, 'worker-blocked');
+  assert.equal(diagnoseMapFailure(new Error('Failed to construct Worker'), { hasWebgl2: true, hasWorker: true, online: true }).kind, 'worker-blocked');
+  assert.equal(diagnoseMapFailure(null, { hasWebgl2: true, hasWorker: true, online: false }).kind, 'offline');
+  assert.equal(diagnoseMapFailure(null, { hasWebgl2: true, hasWorker: true, online: true }).kind, 'network');
 });

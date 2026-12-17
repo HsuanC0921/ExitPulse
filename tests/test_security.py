@@ -45,6 +45,15 @@ class Limiter(unittest.TestCase):
         self.assertEqual(client_ip({'client': ('172.18.0.5', 1), 'headers': header}), '203.0.113.9')
         self.assertEqual(client_ip({'client': ('8.8.8.8', 1), 'headers': header}), '8.8.8.8')
         self.assertEqual(client_ip({'client': ('172.18.0.5', 1), 'headers': [(b'x-forwarded-for', b'not-an-ip')]}), '172.18.0.5')
+        # 客戶端偽造前置 IP 時，取最右側非內網代理 IP（真實對外來源）
+        spoofed = [(b'x-forwarded-for', b'1.2.3.4, 203.0.113.9, 10.0.0.2')]
+        self.assertEqual(client_ip({'client': ('172.18.0.5', 1), 'headers': spoofed}), '203.0.113.9')
+
+    def test_bucket_table_evicts_oldest_when_full(self):
+        limit = RateLimit(None, per_minute=60, burst=2, clock=Clock(), max_clients=4)
+        for i in range(10):
+            self.assertIsNone(limit.take(f'198.51.100.{i}'))
+        self.assertLessEqual(len(limit.buckets), 4)
 
     def test_http_429_with_retry_after(self):
         async def ok(scope, receive, send):
@@ -88,6 +97,25 @@ class Docs(unittest.TestCase):
         client = TestClient(hidden)
         self.assertEqual(client.get('/docs').status_code, 404)
         self.assertEqual(client.get('/openapi.json').status_code, 404)
+
+
+class UrlSchemes(unittest.TestCase):
+    def test_places_endpoint_requires_https_or_localhost(self):
+        import places
+        self.assertEqual(places._valid_endpoint('https://photon.komoot.io/api/'), 'https://photon.komoot.io/api/')
+        self.assertEqual(places._valid_endpoint('http://127.0.0.1:8080/api'), 'http://127.0.0.1:8080/api')
+        with self.assertRaises(ValueError):
+            places._valid_endpoint('file:///etc/passwd')
+        with self.assertRaises(ValueError):
+            places._valid_endpoint('http://evil.example/api')
+
+    def test_update_monthly_webhook_rejects_non_https(self):
+        from unittest.mock import patch
+        import update_monthly
+        with patch.dict(os.environ, {'EXITPULSE_WEBHOOK_URL': 'file:///etc/passwd'}), \
+                patch.object(update_monthly.urllib.request, 'urlopen') as opened:
+            update_monthly.notify('test')
+        opened.assert_not_called()
 
 
 if __name__ == '__main__':
