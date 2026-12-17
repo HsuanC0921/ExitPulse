@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import {
   BASEMAP_STYLES,
   FLAT_FLOW_LAYERS,
+  MAP_CONTEXT_FALLBACKS,
   arcGeometry,
   buildingExtrusionColor,
   buildingLodFilter,
   dotColor,
   dotFill,
   isBasemapStyleId,
+  isWebglInitError,
   mapLightConfig,
   networkDotColor,
   nlscRasterPaint,
@@ -124,4 +126,17 @@ test('station rings cap their zoom stops while the proportional network scale st
   }
   assert.equal(RING_LIMIT, 24);
   assert.deepEqual([0, 1, 7, 10].map(rankBadge), ['', 'ep-rank-1', 'ep-rank-7', 'ep-rank-10']);
+});
+
+test('isWebglInitError classifies WebGL2/ANGLE failures and fallback attributes relax powerPreference', () => {
+  const gpuErr = Object.assign(new Error('WebGL2 is required to display this map.'), { name: 'GPUInitializationError' });
+  assert.equal(isWebglInitError(gpuErr), true);
+  assert.equal(isWebglInitError(new Error('tryANGLE (FEATURE_FAILURE_EGL_NO_CONFIG)')), true);
+  assert.equal(isWebglInitError(new Error('Failed to fetch dynamically imported module')), false);
+  assert.equal(isWebglInitError(null), false);
+
+  assert.equal(MAP_CONTEXT_FALLBACKS.length, 3);
+  assert.equal(MAP_CONTEXT_FALLBACKS[0], undefined);
+  assert.equal(MAP_CONTEXT_FALLBACKS[1]?.['powerPreference'], 'default');
+  assert.equal(MAP_CONTEXT_FALLBACKS[2]?.['powerPreference'], 'low-power');
 });

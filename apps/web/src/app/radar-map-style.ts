@@ -69,6 +69,21 @@ export const FLAT_FLOW_LAYERS = ['od-streams-casing', 'od-ribbons', 'od-streams'
 export const TOWER_PITCH = 62;
 export const PHONE_TOWER_PITCH = 50;
 export const WEBGL_RESTORE_TIMEOUT = 3000;
+export const MAP_CONTEXT_FALLBACKS: readonly (Record<string, unknown> | undefined)[] = [
+  undefined,
+  { powerPreference: 'default', antialias: false, failIfMajorPerformanceCaveat: false },
+  { powerPreference: 'low-power', antialias: false, failIfMajorPerformanceCaveat: false },
+];
+
+export function isWebglInitError(error: unknown): boolean {
+  if (!error) return false;
+  const name = typeof error === 'object' && 'name' in error ? String((error as { name?: unknown }).name) : '';
+  if (name === 'GPUInitializationError') return true;
+  const message = typeof error === 'object' && 'message' in error
+    ? String((error as { message?: unknown }).message)
+    : String(error);
+  return /webgl|gpuinitialization|egl_no_config|exhausted gl driver/i.test(message);
+}
 export const LOW_PITCH = 72;
 export const STREET_ZOOM = 15.4;
 export const PHONE_STREET_PITCH = 66;

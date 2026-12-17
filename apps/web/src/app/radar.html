@@ -34,7 +34,11 @@
     @if (basemap() !== 'ready') {
       <div class="map-veil" [class.failed]="basemap() === 'failed'" [attr.role]="basemap() === 'failed' ? 'alert' : 'status'">
         @if (basemap() === 'failed') {
-          <p>底圖暫時無法載入，會自動重試</p>
+          @if (basemapError() === 'webgl') {
+            <p>瀏覽器無法啟動 WebGL2 底圖，請重啟瀏覽器或開啟硬體加速（左側查詢仍可使用）</p>
+          } @else {
+            <p>底圖暫時無法載入，會自動重試</p>
+          }
           <button type="button" (click)="retryBasemap()">重試底圖</button>
         } @else { <p><i class="pulse-dot" aria-hidden="true"></i>正在載入底圖…</p> }
       </div>

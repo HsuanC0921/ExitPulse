@@ -24,10 +24,10 @@ import { About } from './about';
 import { PairDetail } from './pair-detail';
 import { buildCsv, downloadBlob, downloadCsv, exportBasis } from './csv-export';
 import {
-  BANDS, BASEMAP_STYLES, DARK_MAP, EMPTY, FLAT_FLOW_LAYERS, FLOW, LIGHT_MAP, LINES, LOCAL_MAP, LOW_PITCH, MIN_TOWER_PITCH, NB,
+  BANDS, BASEMAP_STYLES, DARK_MAP, EMPTY, FLAT_FLOW_LAYERS, FLOW, LIGHT_MAP, LINES, LOCAL_MAP, LOW_PITCH, MAP_CONTEXT_FALLBACKS, MIN_TOWER_PITCH, NB,
   NIGHT_STATION, OVERVIEW_PAIRS, PAGE, PHONE_STREET_PITCH, PHONE_STREET_ZOOM, PHONE_TOWER_PITCH, STREET_ZOOM,
   TOWER_PITCH, TRAVERSE_MS, TYPES, WEBGL_RESTORE_TIMEOUT, arcGeometry, buildingExtrusionColor, buildingLodFilter,
-  dotColor, dotFill, isBasemapStyleId, lineRingElement, mapLightConfig,
+  dotColor, dotFill, isBasemapStyleId, isWebglInitError, lineRingElement, mapLightConfig,
   networkDotColor, nlscRasterPaint, nlscStyle, roadColor, shadedPaint, store, stored, type BasemapStyleId,
   type MapColorProperty, type MapPaint, type Point,
 } from './radar-map-style';
@@ -384,6 +384,7 @@ export class Radar implements OnDestroy {
   readonly mapMessage = signal('');
   /** 底圖狀態：loading 是第一次載入，ready 是載完，failed 是重試後仍有圖磚載不到。busy 是載完之後又在補圖磚。 */
   readonly basemap = signal<'loading' | 'ready' | 'failed'>('loading');
+  readonly basemapError = signal<'network' | 'webgl'>('network');
   readonly basemapBusy = signal(false);
   readonly basemapStyle = signal<BasemapStyleId>(
     (() => { const saved = stored('exitpulse.basemap'); return isBasemapStyleId(saved) ? saved : 'positron'; })(),
@@ -624,6 +625,7 @@ export class Radar implements OnDestroy {
   private mapLighting?: number;
   private pendingFly = false;
   private remountNotBefore = 0;
+  private mountFailures = 0;
   private savedMapCamera?: { center: Point; zoom: number; pitch: number; bearing: number };
   private mapGuard?: ReturnType<typeof setInterval>;
   private lastActivity = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -1003,9 +1005,10 @@ export class Radar implements OnDestroy {
       this.layersReady = false;
       this.mapLighting = undefined;
       this.basemapBusy.set(false);
+      this.basemapError.set('network');
       this.basemap.set('loading');
       const on3d = this.tower3d();
-      const map = new maplibregl.Map({
+      const baseOptions: maplibregl.MapOptions = {
         container, style: LOCAL_MAP,
         center: camera?.center ?? [121.53, 25.05], zoom: camera?.zoom ?? 10.6,
         pitch: camera?.pitch ?? (on3d ? (this.lowAngle() ? this.streetPitch() : this.towerPitch()) : 0),
@@ -1014,10 +1017,23 @@ export class Radar implements OnDestroy {
         maxBounds: [[120.65, 24.2], [122.45, 25.7]], attributionControl: false,
         dragPan: { linearity: .25, maxSpeed: 950, deceleration: 4000 },
         locale: { 'NavigationControl.ZoomIn': '放大地圖', 'NavigationControl.ZoomOut': '縮小地圖', 'NavigationControl.ResetBearing': '朝向正北' },
-      });
+      };
+      let map: MapLibreMap | undefined;
+      for (let i = 0; i < MAP_CONTEXT_FALLBACKS.length; i++) {
+        const attrs = MAP_CONTEXT_FALLBACKS[i];
+        try {
+          map = new maplibregl.Map(attrs ? { ...baseOptions, canvasContextAttributes: attrs as maplibregl.WebGLContextAttributesWithType } : baseOptions);
+          break;
+        } catch (err) {
+          container.replaceChildren();
+          if (!isWebglInitError(err) || i === MAP_CONTEXT_FALLBACKS.length - 1) throw err;
+        }
+      }
+      if (!map) throw new Error('Unable to create MapLibre instance');
       this.map = map;
       this.savedMapCamera = undefined;
       this.remountNotBefore = 0;
+      this.mountFailures = 0;
       map.getCanvas().setAttribute('aria-label', '捷運人流地圖，方向鍵平移，加減鍵縮放');
       this.elevatedFlow = new r3d.ElevatedFlow(map);
       map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
@@ -1105,12 +1121,24 @@ export class Radar implements OnDestroy {
       map.on('mouseenter', flowLayers, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', flowLayers, () => { map.getCanvas().style.cursor = ''; });
     } catch (error) {
-      console.warn('Unable to start the map renderer', error);
+      const webglFailed = isWebglInitError(error);
+      console.warn(webglFailed ? 'Unable to start the map renderer (WebGL2 unavailable)' : 'Unable to start the map renderer', error);
       try { this.map?.remove(); } catch {}
       this.map = undefined;
+      this.basemapError.set(webglFailed ? 'webgl' : 'network');
       this.basemap.set('failed');
-      this.remountNotBefore = Date.now() + 5000;
-      this.retryBasemap = () => { this.remountNotBefore = 0; this.ensureMapMounted(); };
+      this.mountFailures += 1;
+      if (webglFailed || this.mountFailures >= 3) {
+        if (this.mapGuard !== undefined) { clearInterval(this.mapGuard); this.mapGuard = undefined; }
+        this.remountNotBefore = Number.POSITIVE_INFINITY;
+      } else {
+        this.remountNotBefore = Date.now() + 5000 * this.mountFailures;
+      }
+      this.retryBasemap = () => {
+        this.remountNotBefore = 0;
+        this.mountFailures = 0;
+        void this.mountMap();
+      };
     } finally {
       this.mountingMap = false;
     }
